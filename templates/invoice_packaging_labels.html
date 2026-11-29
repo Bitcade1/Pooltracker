@@ -55,10 +55,10 @@
         }
 
         .label-sheet {
-            width: 204mm;
-            height: 104mm;
+            width: 150mm;
+            height: 100mm;
             margin: 10mm auto;
-            padding: 5mm;
+            padding: 3mm;
             background: #fff;
             page-break-after: always;
             break-after: page;
@@ -75,21 +75,21 @@
             grid-template-rows: auto auto minmax(0, 1fr) auto;
             width: 100%;
             height: 100%;
-            border: 1.2mm solid #000;
+            border: 1mm solid #000;
         }
 
         .label-header {
             display: grid;
             grid-template-columns: auto minmax(0, 1fr) auto;
-            gap: 3mm;
+            gap: 2mm;
             align-items: center;
-            padding: 3mm 4mm;
+            padding: 2.5mm 3mm;
             border-bottom: 0.8mm solid #000;
         }
 
         .pallet-number {
             margin: 0;
-            font-size: 13mm;
+            font-size: 10mm;
             line-height: 0.9;
             font-weight: 1000;
             letter-spacing: -0.4mm;
@@ -98,8 +98,8 @@
         }
 
         .pallet-type {
-            max-width: 78mm;
-            font-size: 5.5mm;
+            max-width: 29mm;
+            font-size: 4.2mm;
             line-height: 1.05;
             font-weight: 900;
             text-align: right;
@@ -108,22 +108,29 @@
 
         .status-strip {
             display: flex;
-            gap: 4mm;
+            gap: 2mm;
             align-items: center;
             justify-content: space-between;
-            min-height: 10mm;
-            padding: 1.5mm 4mm;
+            min-height: 8mm;
+            padding: 1.25mm 3mm;
             border-bottom: 0.5mm solid #000;
-            font-size: 4mm;
+            font-size: 3.3mm;
             font-weight: 900;
             text-transform: uppercase;
         }
 
         .mixed-badge {
+            flex-shrink: 0;
             padding: 1mm 2mm;
             border: 0.5mm solid #000;
             background: #000;
             color: #fff;
+        }
+
+        .status-strip > :last-child {
+            min-width: 0;
+            text-align: right;
+            overflow-wrap: anywhere;
         }
 
         .header-invoices {
@@ -132,11 +139,10 @@
         }
 
         .invoice-count {
-            font-size: 3.5mm;
+            font-size: 3.1mm;
             line-height: 1;
             font-weight: 1000;
             text-transform: uppercase;
-            white-space: nowrap;
         }
 
         .invoice-names {
@@ -151,12 +157,12 @@
         }
 
         .invoice-name {
-            max-width: 48%;
+            max-width: 100%;
             padding: 0.6mm 1.2mm;
             border: 0.35mm solid #000;
             background: #000;
             color: #fff;
-            font-size: 2.8mm;
+            font-size: 2.6mm;
             line-height: 1.05;
             font-weight: 900;
             overflow-wrap: anywhere;
@@ -170,19 +176,19 @@
 
         .label-content {
             display: grid;
-            grid-template-columns: minmax(0, 3fr) minmax(48mm, 1fr);
+            grid-template-columns: minmax(0, 1fr) 37mm;
             min-height: 0;
         }
 
         .contents {
-            padding: 2mm 4mm;
+            padding: 2mm 3mm;
             overflow: hidden;
         }
 
         .contents-title,
         .side-title {
             margin: 0 0 1.4mm;
-            font-size: 3.6mm;
+            font-size: 3.3mm;
             font-weight: 900;
             letter-spacing: 0.2mm;
             text-transform: uppercase;
@@ -196,16 +202,16 @@
         .content-line {
             display: grid;
             grid-template-columns: auto minmax(0, 1fr);
-            gap: 2mm;
+            gap: 1.5mm;
             align-items: baseline;
-            font-size: 4.1mm;
+            font-size: 3.7mm;
             line-height: 1.05;
             font-weight: 800;
         }
 
         .content-quantity {
-            min-width: 19mm;
-            font-size: 5.4mm;
+            min-width: 15mm;
+            font-size: 4.7mm;
             font-weight: 1000;
             white-space: nowrap;
         }
@@ -228,14 +234,14 @@
         }
 
         .label-content.dense .content-line {
-            gap: 1.3mm;
-            font-size: 3.5mm;
+            gap: 1mm;
+            font-size: 3.3mm;
             line-height: 1;
         }
 
         .label-content.dense .content-quantity {
-            min-width: 16mm;
-            font-size: 4.5mm;
+            min-width: 13mm;
+            font-size: 4.1mm;
         }
 
         .label-content.dense .content-meta {
@@ -255,7 +261,7 @@
         .side-panel {
             display: flex;
             flex-direction: column;
-            padding: 2mm 3mm;
+            padding: 2mm;
             border-left: 0.5mm solid #000;
             overflow: hidden;
         }
@@ -267,7 +273,7 @@
         }
 
         .side-value {
-            font-size: 3.5mm;
+            font-size: 3.2mm;
             line-height: 1.2;
             font-weight: 800;
             overflow-wrap: anywhere;
@@ -281,11 +287,11 @@
         }
 
         .rails-on-top {
-            padding: 2mm 4mm;
+            padding: 1.5mm 3mm;
             border-top: 0.8mm solid #000;
             background: #000;
             color: #fff;
-            font-size: 4.6mm;
+            font-size: 4.1mm;
             line-height: 1.1;
             font-weight: 1000;
             text-align: center;
@@ -299,16 +305,13 @@
         }
 
         @page {
-            size: 204mm 104mm;
+            size: 150mm 100mm;
             margin: 0;
         }
 
         @media print {
             html,
             body {
-                width: 204mm;
-                margin: 0;
-                padding: 0;
                 background: #fff;
             }
 
@@ -317,10 +320,7 @@
             }
 
             .label-sheet {
-                width: 204mm;
-                height: 104mm;
                 margin: 0;
-                padding: 5mm;
             }
         }
     </style>
@@ -329,7 +329,7 @@
     <div class="print-controls">
         <button type="button" onclick="window.print()">Print Stickers</button>
         <a href="{{ url_for('invoice_packaging', plan=plan.id) }}">Back to Packaging Plan</a>
-        <span class="instruction">Use 104 x 204 mm labels, landscape, 100% scale, no margins or headers.</span>
+        <span class="instruction">Use 100 x 150 mm labels, landscape, 100% scale, no margins or headers.</span>
     </div>
 
     {% for pallet in plan.pallets|sort(attribute='pallet_number') %}
