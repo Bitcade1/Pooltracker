@@ -83,7 +83,7 @@
             grid-template-columns: auto minmax(0, 1fr) auto;
             gap: 2mm;
             align-items: center;
-            padding: 2.5mm 3mm;
+            padding: 1.5mm 3mm;
             border-bottom: 0.8mm solid #000;
         }
 
@@ -111,10 +111,11 @@
             gap: 2mm;
             align-items: center;
             justify-content: space-between;
-            min-height: 8mm;
-            padding: 1.25mm 3mm;
+            min-height: 7mm;
+            padding: 1mm 3mm;
             border-bottom: 0.5mm solid #000;
-            font-size: 3.3mm;
+            font-size: 3.1mm;
+            line-height: 1.1;
             font-weight: 900;
             text-transform: uppercase;
         }
@@ -158,7 +159,7 @@
 
         .invoice-name {
             max-width: 100%;
-            padding: 0.6mm 1.2mm;
+            padding: 0.35mm 0.8mm;
             border: 0.35mm solid #000;
             background: #000;
             color: #fff;
@@ -176,7 +177,7 @@
 
         .label-content {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 37mm;
+            grid-template-rows: minmax(0, 1fr) auto;
             min-height: 0;
         }
 
@@ -189,6 +190,7 @@
         .side-title {
             margin: 0 0 1.4mm;
             font-size: 3.3mm;
+            line-height: 1.1;
             font-weight: 900;
             letter-spacing: 0.2mm;
             text-transform: uppercase;
@@ -242,12 +244,25 @@
         .label-content.dense .content-quantity {
             min-width: 13mm;
             font-size: 4.1mm;
+            line-height: 1;
         }
 
         .label-content.dense .content-meta {
             margin-top: 0.25mm;
             font-size: 2.4mm;
             line-height: 1;
+        }
+
+        .label-content.two-column .content-lines {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            row-gap: 0.25mm;
+            column-gap: 2mm;
+        }
+
+        .label-content.two-column .content-line,
+        .label-content.two-column .content-quantity {
+            min-width: 0;
+            font-size: 2.65mm;
         }
 
         .content-meta {
@@ -259,31 +274,60 @@
         }
 
         .side-panel {
-            display: flex;
-            flex-direction: column;
-            padding: 2mm;
-            border-left: 0.5mm solid #000;
+            display: grid;
+            grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+            gap: 2mm;
+            padding: 1.5mm 3mm;
+            border-top: 0.5mm solid #000;
             overflow: hidden;
         }
 
         .side-block + .side-block {
-            margin-top: 2.5mm;
-            padding-top: 2mm;
-            border-top: 0.35mm solid #000;
+            padding-left: 2mm;
+            border-left: 0.35mm solid #000;
+        }
+
+        .side-title {
+            margin-bottom: 0.7mm;
+            font-size: 3mm;
         }
 
         .side-value {
-            font-size: 3.2mm;
-            line-height: 1.2;
+            font-size: 3mm;
+            line-height: 1.15;
             font-weight: 800;
             overflow-wrap: anywhere;
         }
 
-        .side-block.plan-totals {
-            flex-shrink: 0;
-            margin-top: auto;
-            padding-top: 2mm;
-            border-top: 0.35mm solid #000;
+        .plan-totals .side-value span {
+            display: block;
+        }
+
+        .label-content.two-column .side-panel {
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0.5mm 2mm;
+            padding-block: 1mm;
+            font-size: 2.7mm;
+        }
+
+        .label-content.two-column .side-block:first-child {
+            grid-column: 1 / -1;
+        }
+
+        .label-content.two-column .side-block:nth-child(2) {
+            padding-left: 0;
+            border-left: 0;
+        }
+
+        .label-content.two-column .side-title,
+        .label-content.two-column .side-value,
+        .label-content.two-column .plan-totals .side-value span {
+            display: inline;
+            font-size: inherit;
+        }
+
+        .label-content.two-column .plan-totals .side-value span + span::before {
+            content: " / ";
         }
 
         .rails-on-top {
@@ -385,7 +429,7 @@
                     <span>{{ plan.title }}</span>
                 </div>
 
-                <div class="label-content{% if (pallet_lines|length + carried_rails|length) >= 5 %} dense{% endif %}">
+                <div class="label-content{% if (pallet_lines|length + carried_rails|length) >= 5 %} dense{% endif %}{% if pallet_lines|length >= 8 %} two-column{% endif %}">
                     <div class="contents">
                         <h2 class="contents-title">Pallet contents</h2>
                         {% if pallet_lines %}
@@ -471,8 +515,8 @@
                         <div class="side-block plan-totals">
                             <h2 class="side-title">Plan totals</h2>
                             <div class="side-value">
-                                {{ plan.summary.complete_tables }} complete tables<br>
-                                {{ plan.summary.physical_pallets }} physical pallets
+                                <span>{{ plan.summary.complete_tables }} complete tables</span>
+                                <span>{{ plan.summary.physical_pallets }} physical pallets</span>
                             </div>
                         </div>
                     </aside>
