@@ -15392,15 +15392,14 @@ def body_dashboard_view():
         goal for goal in bonus_goal_progress("bodies", today.year, today.month)
         if normalize_bonus_worker_name(goal.get("worker")) != "tomf"
     ]
-    # The monthly team goal uses the same production total as the month card.
-    # Individual deficits, carryover and next-month bonuses stay on worker cards.
+    body_team_workers = ("Jack B", "James")
+    body_team_worker_keys = {normalize_worker_name(name) for name in body_team_workers}
+    # The combined target uses these workers' goals and the month card's production total.
     combined_body_goal_target = sum(
-        int(goal.get("target", 0) or 0)
+        goal["target"]
         for goal in monthly_body_goals
+        if normalize_worker_name(goal["worker"]) in body_team_worker_keys
     )
-    # November's team target is separate from the individual bonus targets.
-    if (today.year, today.month) == (2026, 11):
-        combined_body_goal_target = 112
     combined_body_goal_remaining = max(combined_body_goal_target - stats["monthly"], 0)
     combined_body_goal = None
     if combined_body_goal_target:
@@ -15443,8 +15442,8 @@ def body_dashboard_view():
     def average_worker_name(name):
         return map_to_worker(name) or (name or "").strip()
 
-    average_worker_names = ["Jack B", "James"]
-    seen_average_workers = {normalize_worker_name(name) for name in average_worker_names}
+    average_worker_names = list(body_team_workers)
+    seen_average_workers = body_team_worker_keys.copy()
     for goal in bonus_progress:
         worker_name = average_worker_name(goal.get("worker"))
         worker_key = normalize_worker_name(worker_name)

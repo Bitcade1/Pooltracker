@@ -60,9 +60,9 @@ class BodyDashboardGoalTests(unittest.TestCase):
 
     def test_team_goal_hit_when_one_worker_is_three_short(self):
         self.goal('Jack B')
-        self.goal('Alice')
+        self.goal('James')
         self.bodies('Jack B', 63)
-        self.bodies('Alice', 57)
+        self.bodies('James', 57)
         html = self.dashboard()
         self.assertIn('Combined goal of 120 hit', html)
         self.assertIn('Combined pace needed: 0.00 tables/day', html)
@@ -71,9 +71,9 @@ class BodyDashboardGoalTests(unittest.TestCase):
 
     def test_remaining_uses_month_total_including_other_workers(self):
         self.goal('Jack B')
-        self.goal('Alice')
+        self.goal('James')
         self.bodies('Jack B', 63)
-        self.bodies('Alice', 50)
+        self.bodies('James', 50)
         self.bodies('Other worker', 4)
         self.bodies('Jack B', 20, month=9)
         html = self.dashboard()
@@ -82,10 +82,10 @@ class BodyDashboardGoalTests(unittest.TestCase):
 
     def test_next_month_worker_bonus_does_not_change_monthly_team_goal(self):
         self.goal('Jack B')
-        self.goal('Alice')
+        self.goal('James')
         self.goal('Jack B', target=80, month=11)
         self.bodies('Jack B', 63)
-        self.bodies('Alice', 57)
+        self.bodies('James', 57)
         html = self.dashboard()
         self.assertIn('Combined goal of 120 hit', html)
         self.assertIn('Next bonus (November 2026): 77 to go', html)
@@ -94,32 +94,33 @@ class BodyDashboardGoalTests(unittest.TestCase):
     def test_carryover_stays_on_individual_bonus(self):
         self.goal('Jack B', month=9)
         self.goal('Jack B')
-        self.goal('Alice')
+        self.goal('James')
         self.bodies('Jack B', 70, month=9)
         self.bodies('Jack B', 50)
-        self.bodies('Alice', 60)
+        self.bodies('James', 60)
         html = self.dashboard()
         self.assertIn('10 needed for combined goal of 120', html)
         self.assertIn('60 / 60', html)
 
-    def test_james_keeps_individual_and_team_progress(self):
-        self.goal('Jack B', target=90)
-        self.goal('James', target=30)
-        self.goal('Tom F', target=50)
-        self.goal('Inactive', target=50, active=False)
-        self.bodies('Jack B', 125)
-        html = self.dashboard()
+    def test_combined_target_uses_only_james_and_jack_b_in_november(self):
+        self.goal('Jack B', target=90, month=11)
+        self.goal('James', target=30, month=11)
+        self.goal('Jack E', target=50, month=11)
+        self.goal('Tom F', target=50, month=11)
+        self.bodies('Jack B', 125, month=11)
+        html = self.dashboard(datetime(2026, 11, 30, 9))
         self.assertIn('Combined goal of 120 hit', html)
         self.assertNotIn('needed for combined goal', html)
         self.assertIn('aria-label="James bonus progress"', html)
+        self.assertIn('aria-label="Jack E bonus progress"', html)
         self.assertNotIn('aria-label="Tom F bonus progress"', html)
 
     def test_december_body_pace_uses_the_short_month_for_worker_and_team_targets(self):
-        self.goal('Jack B', target=70, month=12)
+        self.goal('Jack B', target=42, month=12)
         self.goal('James', target=42, month=12)
         html = self.dashboard(datetime(2026, 12, 1, 9))
-        self.assertIn('112 needed for combined goal of 112', html)
-        self.assertIn('Combined pace needed: 8.00 tables/day', html)
+        self.assertIn('84 needed for combined goal of 84', html)
+        self.assertIn('Combined pace needed: 6.00 tables/day', html)
         self.assertIn('aria-label="James bonus progress"', html)
         self.assertIn('Needed/day: 3.00', html)
         self.assertIn('<span class="stat-value">14</span>', html)
@@ -140,7 +141,14 @@ class BodyDashboardGoalTests(unittest.TestCase):
         self.assertEqual(last_workday, tracker.recent_production_workdays(shutdown_weekday, 1)[0])
         self.assertTrue(tracker.is_production_workday(date(2027, 12, 20)))
 
-    def test_no_goals_hides_combined_message(self):
+    def test_combined_target_uses_the_configured_goal_when_one_worker_has_no_goal(self):
+        self.goal('Jack B', target=62, month=11)
+        html = self.dashboard(datetime(2026, 11, 30, 9))
+        self.assertIn('62 needed for combined goal of 62', html)
+
+    def test_missing_or_inactive_team_goals_hide_combined_message(self):
+        self.goal('James', active=False)
+        self.goal('Other worker')
         self.bodies('Jack B', 120)
         html = self.dashboard()
         self.assertNotIn('Combined goal', html)
