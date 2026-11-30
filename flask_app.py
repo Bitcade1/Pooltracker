@@ -2044,7 +2044,8 @@ def dashboard_bonus_progress(
     month=None,
     include_workers=None,
     exclude_workers=None,
-    label_overrides=None
+    label_overrides=None,
+    reset_monthly_from=None,
 ):
     today = date.today()
     year = int(year or today.year)
@@ -2061,6 +2062,10 @@ def dashboard_bonus_progress(
     label_overrides_by_key = {
         normalize_bonus_worker_name(worker_name): label
         for worker_name, label in (label_overrides or {}).items()
+    }
+    reset_periods_by_key = {
+        normalize_bonus_worker_name(worker_name): period
+        for worker_name, period in (reset_monthly_from or {}).items()
     }
     next_year, next_month = next_bonus_goal_month(year, month)
     next_goals = {
@@ -2091,7 +2096,11 @@ def dashboard_bonus_progress(
         if not worker_is_visible(row.get("worker")):
             continue
 
-        carryover_count = bonus_goal_carryover_count(area, row.get("worker"), year, month)
+        worker_key = normalize_bonus_worker_name(row["worker"])
+        reset_from = reset_periods_by_key.get(worker_key)
+        carryover_count = 0
+        if reset_from is None or (year, month) < reset_from:
+            carryover_count = bonus_goal_carryover_count(area, row["worker"], year, month)
         if carryover_count:
             row = make_bonus_goal_progress_row(
                 area,
@@ -2103,9 +2112,11 @@ def dashboard_bonus_progress(
             )
             row["carryover"] = carryover_count
 
-        next_goal = next_goals.get(normalize_bonus_worker_name(row.get("worker")))
+        next_goal = next_goals.get(worker_key)
         if row.get("target_hit") and next_goal:
-            early_count = max(row.get("current", 0) - row.get("target", 0), 0)
+            early_count = 0
+            if reset_from is None or (next_year, next_month) < reset_from:
+                early_count = max(row.get("current", 0) - row.get("target", 0), 0)
             next_row = make_bonus_goal_progress_row(
                 area,
                 next_goal.worker_name,
@@ -14947,7 +14958,9 @@ def top_rail_dashboard_view():
     ).all()
     previous_total_seconds, previous_counted_rails, _ = top_rail_duration_summary(previous_month_rails)
     last_month_avg_top_rail_time = format_avg_duration(previous_total_seconds, previous_counted_rails)
-    bonus_progress = dashboard_bonus_progress("top_rails", today.year, today.month)
+    bonus_progress = dashboard_bonus_progress(
+        "top_rails", today.year, today.month, reset_monthly_from={"Mark T": (2026, 12)},
+    )
 
     bank_holidays_by_month = fetch_uk_bank_holidays()
     top_rail_bank_holidays = {
