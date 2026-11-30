@@ -18,15 +18,21 @@
     {% endfor %}
 
     <section class="panel sync-panel" aria-label="Google Sheets sync">
-        <div><h2>Google Sheets sync <span class="status-pill {% if sync_state.last_success_at and not sync_stale and not sync_state.last_error %}status-ready{% else %}status-draft{% endif %}">{% if sync_state.last_success_at and not sync_stale and not sync_state.last_error %}Up to date{% else %}Awaiting sync{% endif %}</span></h2>
+        {% set sync_current = sync_state.last_success_at and not sync_stale and not sync_state.last_error %}
+        <div><h2>Google Sheets sync <span class="status-pill {{ 'status-ready' if sync_current else 'status-draft' }}">{% if sync_current %}Up to date{% elif sync_state.last_error %}Sync failed{% elif sync_stale %}Sync overdue{% else %}Awaiting sync{% endif %}</span></h2>
         <p class="muted" id="sync-status">
             {% if sync_state.last_success_at %}
                 Last synced {{ sync_state.last_success_at|london_time('%d/%m/%Y %H:%M') }} (UK time).
             {% else %}
-                Automatic sync has not run yet. The imported orders are available below.
+                No successful sync yet. The imported orders are available below.
             {% endif %}
-            {% if not sync_configured %}The Google connection needs to be configured on the server.{% endif %}
+            {% if sync_state.last_attempt_at and sync_state.last_attempt_at != sync_state.last_success_at %}
+                Last attempted {{ sync_state.last_attempt_at|london_time('%d/%m/%Y %H:%M') }} (UK time).
+            {% endif %}
         </p>
+        {% if not manual_sync_available %}
+        <p class="muted" id="manual-sync-unavailable">Manual sync is unavailable because the website cannot read the Google credentials. The scheduled sync runs separately.</p>
+        {% endif %}
         {% if sync_state.last_error %}<div class="notice warning" role="status">{{ sync_state.last_error }}</div>
         {% elif sync_stale %}<div class="notice warning" role="status">No successful sync in the last 15 minutes. Existing invoices and prices are still available.</div>{% endif %}
         {% if source.get('sync_warnings') %}
@@ -38,7 +44,7 @@
         <form method="post" class="sheet-action" action="{{ url_for('invoice_generator', invoice=selected.record.id if selected else None) }}">
             <input type="hidden" name="csrf_token" value="{{ session['invoice_generator_csrf'] }}">
             <input type="hidden" name="action" value="sync_now">
-            <div class="actions"><button type="submit" class="sync-button" {% if not sync_configured %}disabled{% endif %}>Sync now</button></div>
+            <div class="actions"><button type="submit" class="sync-button" {% if not manual_sync_available %}disabled aria-describedby="manual-sync-unavailable"{% endif %}>Sync now</button></div>
         </form>
     </section>
 
@@ -377,6 +383,24 @@
         }
         invoiceDirty = priceDirty = false;
     }));
+    const syncButton = document.querySelector('.sync-button:not(:disabled)');
+    document.querySelectorAll('.sheet-action').forEach(sheetForm => sheetForm.addEventListener('submit', event => {
+        if ((invoiceDirty || priceDirty) && !window.confirm('Continue and discard the unsaved edits on this page?')) {
+            event.preventDefault();
+            return;
+        }
+        invoiceDirty = priceDirty = false;
+        if (syncButton && sheetForm === syncButton.form) {
+            syncButton.disabled = true;
+            syncButton.textContent = 'Syncing...';
+        }
+    }));
+    if (syncButton) {
+        window.addEventListener('pageshow', () => {
+            syncButton.disabled = false;
+            syncButton.textContent = 'Sync now';
+        });
+    }
     if (!form) return;
     const showZero = document.getElementById('show-zero');
     showZero.addEventListener('change', () => {
@@ -479,13 +503,6 @@
         }
         invoiceDirty = priceDirty = false;
     });
-    document.querySelectorAll('.sheet-action').forEach(syncForm => syncForm.addEventListener('submit', event => {
-        if ((invoiceDirty || priceDirty) && !window.confirm('Continue and discard the unsaved edits on this page?')) {
-            event.preventDefault();
-            return;
-        }
-        invoiceDirty = priceDirty = false;
-    }));
     window.addEventListener('beforeunload', event => {
         if (!invoiceDirty && !priceDirty) return;
         event.preventDefault();

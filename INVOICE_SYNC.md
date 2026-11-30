@@ -10,8 +10,9 @@ notes until someone reviews a sheet change. The page offers Apply sheet changes
 or Keep saved invoice. Applying a change preserves each SKU's saved price;
 new SKUs remain unpriced until entered. Removed columns do not delete invoices.
 
-If a dated column has item quantities but a blank table-count heading, the count
-is calculated from those quantities. New future columns with quantities but no
+Use a whole number such as `35` or a label such as `35 Tables` in the table-count
+row. If a dated column has item quantities but a blank table-count heading, the
+count is calculated from those quantities. New future columns with quantities but no
 date, or a date with no items/count yet, are deferred instead of blocking other
 orders. Expand **sheet notices** in the sync panel to see calculated counts and
 deferred columns. These notices clear when the missing sheet details are filled.

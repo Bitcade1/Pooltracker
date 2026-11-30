@@ -112,7 +112,7 @@ def parse_order_values(values, source):
                 raise InvoiceSyncError(f"Quantity at {column_letter(col + 1)}{row + 1} must be a non-negative whole number.")
             quantities[sku] = int(quantity.split(".")[0])
         heading_text = cell(header + 1, col)
-        heading = re.fullmatch(r"(\d+)\s+Tables?", heading_text, re.I)
+        heading = re.fullmatch(r"(\d+)(?:\s+Tables?)?", heading_text, re.I)
         if heading:
             expected_quantity = int(heading[1])
         elif not heading_text:
@@ -124,7 +124,7 @@ def parse_order_values(values, source):
             warnings.append({"column": column, "kind": "inferred_table_count",
                              "message": f"Column {column}: the table-count heading is blank, so {expected_quantity} tables were calculated from its item rows."})
         else:
-            raise InvoiceSyncError(f"Column {column_letter(col + 1)} needs a table-count heading, for example 35 Tables.")
+            raise InvoiceSyncError(f"Column {column} needs a table-count heading in {column}{header + 2}, for example 35 or 35 Tables.")
         order = {
             "source_column": column_letter(col + 1), "collection_date": label, "month": month,
             "reference": cell(header + 2, col) or "TBC", "expected_quantity": expected_quantity,

@@ -5019,6 +5019,7 @@ def render_invoice_generator(source, selected_id, submitted=None):
         choices = delivery_matches.get(order.proposal.get('delivery'), [])
         if len(choices) == 1:
             order.suggested_invoice_id = choices[0].id
+    credentials_path = invoice_sync_credentials_path()
     return render_template(
         "invoice_generator.html", source=source, prices=prices, build_order=build_order,
         invoices=[generated_invoice_payload(invoice, prices) for invoice in invoices],
@@ -5027,7 +5028,7 @@ def render_invoice_generator(source, selected_id, submitted=None):
         sync_state=state, sync_data=sync_data,
         deleted_invoices=deleted_invoices,
         po_orders=po_orders,
-        sync_configured=os.path.isfile(invoice_sync_credentials_path()),
+        manual_sync_available=os.path.isfile(credentials_path) and os.access(credentials_path, os.R_OK),
         sync_stale=bool(state.last_success_at and datetime.utcnow() - state.last_success_at > timedelta(minutes=15)),
         catalogue_version=invoice_catalogue_version(source),
         sheet_change=change,

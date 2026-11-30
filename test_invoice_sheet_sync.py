@@ -99,8 +99,15 @@ class SheetParserTests(unittest.TestCase):
             parse_order_values(self.values, self.source)
         self.values[5][14] = "40"
         self.values[3][14] = "40 Tabels"
-        with self.assertRaisesRegex(InvoiceSyncError, "table-count heading"):
+        with self.assertRaisesRegex(InvoiceSyncError, "table-count heading in O4"):
             parse_order_values(self.values, self.source)
+
+    def test_numeric_table_counts_are_used_as_headings(self):
+        self.future_column(14, date="22/01/27", quantity="39", heading="40")
+        self.future_column(15, date="29/01/27", quantity="40", heading=40)
+        result = parse_order_values(self.values, self.source)
+        self.assertEqual([40, 40], [order["expected_quantity"] for order in result["invoices"][-2:]])
+        self.assertEqual([], result["sync_warnings"])
 
     def test_empty_future_dated_column_is_deferred_and_warnings_clear_when_completed(self):
         self.future_column(14, date="22/01/27")
@@ -287,6 +294,26 @@ class InvoiceSyncTests(unittest.TestCase):
         self.assertEqual("Google connection failed", state.last_error)
         response = self.client.get("/invoice_generator")
         self.assertIn(b"Google connection failed", response.data)
+        self.assertIn(b"Sync failed", response.data)
+        self.assertIn(b"Last attempted", response.data)
+
+    def test_manual_sync_explains_unavailable_credentials_and_preserves_selection_on_success(self):
+        url = f"/invoice_generator?invoice={self.invoice_id}"
+        with tempfile.TemporaryDirectory() as directory:
+            credentials = Path(directory) / "key.json"
+            with patch.object(tracker, "invoice_sync_credentials_path", return_value=str(credentials)):
+                unavailable = self.client.get(url)
+                self.assertIn(b'disabled aria-describedby="manual-sync-unavailable"', unavailable.data)
+                self.assertIn(b"Manual sync is unavailable", unavailable.data)
+                credentials.touch()
+                with patch.object(tracker, "fetch_invoice_source", return_value=self.incoming()) as fetch:
+                    response = self.client.post(url, data={"action": "sync_now", "csrf_token": self.token},
+                                                follow_redirects=True)
+        fetch.assert_called_once()
+        self.assertEqual(url, response.history[0].location)
+        self.assertIn(b"Up to date", response.data)
+        self.assertIn(b"Sheet synced:", response.data)
+        self.assertNotIn(b"Manual sync is unavailable", response.data)
 
     def test_explicit_order_ids_keep_identity_when_a_collection_date_changes(self):
         source = self.incoming()
