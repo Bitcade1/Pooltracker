@@ -94,7 +94,12 @@
                 <tbody>
                     {% for data in working_days_data %}
                         <tr>
-                            <td>{{ data.month }}</td>
+                            <td>
+                                {{ data.month }}
+                                {% if data.last_workday %}
+                                <br><small>Last working day {{ data.last_workday.strftime('%d %B') }}</small>
+                                {% endif %}
+                            </td>
                             <td>{{ data.total_working_days }}</td>
                             <td>{{ data.bank_holidays }}</td>
                         </tr>

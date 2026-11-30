@@ -50,9 +50,9 @@ class BodyDashboardGoalTests(unittest.TestCase):
         ])
         tracker.db.session.flush()
 
-    def dashboard(self):
+    def dashboard(self, now=datetime(2026, 10, 29, 12)):
         tracker.db.session.commit()
-        with patch.object(tracker, 'london_now', return_value=datetime(2026, 10, 29, 12)), \
+        with patch.object(tracker, 'london_now', return_value=now), \
                 patch.object(tracker, 'fetch_uk_bank_holidays', return_value={}):
             response = self.client.get('/body_dashboard')
         self.assertEqual(200, response.status_code)
@@ -102,7 +102,7 @@ class BodyDashboardGoalTests(unittest.TestCase):
         self.assertIn('10 needed for combined goal of 120', html)
         self.assertIn('60 / 60', html)
 
-    def test_team_target_keeps_james_and_existing_goal_exclusions(self):
+    def test_james_keeps_individual_and_team_progress(self):
         self.goal('Jack B', target=90)
         self.goal('James', target=30)
         self.goal('Tom F', target=50)
@@ -111,6 +111,34 @@ class BodyDashboardGoalTests(unittest.TestCase):
         html = self.dashboard()
         self.assertIn('Combined goal of 120 hit', html)
         self.assertNotIn('needed for combined goal', html)
+        self.assertIn('aria-label="James bonus progress"', html)
+        self.assertNotIn('aria-label="Tom F bonus progress"', html)
+
+    def test_december_body_pace_uses_the_short_month_for_worker_and_team_targets(self):
+        self.goal('Jack B', target=70, month=12)
+        self.goal('James', target=42, month=12)
+        html = self.dashboard(datetime(2026, 12, 1, 9))
+        self.assertIn('112 needed for combined goal of 112', html)
+        self.assertIn('Combined pace needed: 8.00 tables/day', html)
+        self.assertIn('aria-label="James bonus progress"', html)
+        self.assertIn('Needed/day: 3.00', html)
+        self.assertIn('<span class="stat-value">14</span>', html)
+
+    def test_december_last_working_day_applies_to_month_and_shift_calculations(self):
+        saturday = date(2026, 12, 19)
+        shutdown_weekday = date(2026, 12, 21)
+        last_workday = date(2026, 12, 18)
+        bank_holidays = {date(2026, 12, 25), date(2026, 12, 28)}
+        self.assertEqual(14, tracker.weekdays_in_month(2026, 12, bank_holidays))
+        self.assertEqual(1, tracker.remaining_weekdays_in_month(last_workday, bank_holidays))
+        self.assertEqual(0, tracker.remaining_weekdays_in_month(saturday, bank_holidays))
+        self.assertEqual(14, tracker.elapsed_weekdays_in_month(shutdown_weekday, bank_holidays))
+        self.assertEqual(100, tracker.working_month_elapsed_percentage(2026, 12, shutdown_weekday, bank_holidays))
+        self.assertEqual(4, tracker.remaining_shift_work_hours(datetime(2026, 12, 18, 12, 30), bank_holidays))
+        self.assertEqual(0, tracker.remaining_shift_work_hours(datetime(2026, 12, 21, 9), bank_holidays))
+        self.assertEqual(14, tracker.cnc_elapsed_workdays(datetime(2026, 12, 21, 12)))
+        self.assertEqual(last_workday, tracker.recent_production_workdays(shutdown_weekday, 1)[0])
+        self.assertTrue(tracker.is_production_workday(date(2027, 12, 20)))
 
     def test_no_goals_hides_combined_message(self):
         self.bodies('Jack B', 120)

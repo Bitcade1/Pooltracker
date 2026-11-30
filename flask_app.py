@@ -1736,34 +1736,44 @@ def cnc_monthly_cut_file_history():
     return history
 
 
-def elapsed_weekdays_in_month(target_date):
-    month_start = target_date.replace(day=1)
+# Inclusive last production dates for months with a shutdown.
+PRODUCTION_LAST_WORKDAYS = {(2026, 12): date(2026, 12, 18)}
+
+
+def is_production_workday(day, excluded_dates=()):
+    last_workday = PRODUCTION_LAST_WORKDAYS.get((day.year, day.month), date.max)
+    return day.weekday() < 5 and day <= last_workday and day not in excluded_dates
+
+
+def count_production_workdays(start, end, excluded_dates=None):
+    excluded_dates = set(excluded_dates or ())
     return sum(
-        1
-        for offset in range((target_date - month_start).days + 1)
-        if (month_start + timedelta(days=offset)).weekday() < 5
+        is_production_workday(start + timedelta(days=offset), excluded_dates)
+        for offset in range((end - start).days + 1)
     )
+
+
+def elapsed_weekdays_in_month(target_date, excluded_dates=None):
+    return count_production_workdays(target_date.replace(day=1), target_date, excluded_dates)
 
 
 def remaining_weekdays_in_month(target_date, excluded_dates=None):
-    excluded_dates = set(excluded_dates or [])
     month_end = date(target_date.year, target_date.month, monthrange(target_date.year, target_date.month)[1])
-    return sum(
-        1
-        for offset in range((month_end - target_date).days + 1)
-        if (target_date + timedelta(days=offset)).weekday() < 5
-        and (target_date + timedelta(days=offset)) not in excluded_dates
-    )
+    return count_production_workdays(target_date, month_end, excluded_dates)
 
 
 def weekdays_in_month(year, month, excluded_dates=None):
-    excluded_dates = set(excluded_dates or [])
-    return sum(
-        1
-        for day in range(1, monthrange(int(year), int(month))[1] + 1)
-        if date(int(year), int(month), day).weekday() < 5
-        and date(int(year), int(month), day) not in excluded_dates
-    )
+    month_start = date(int(year), int(month), 1)
+    return remaining_weekdays_in_month(month_start, excluded_dates)
+
+
+def recent_production_workdays(day, count):
+    workdays = []
+    while len(workdays) < count:
+        if is_production_workday(day):
+            workdays.append(day)
+        day -= timedelta(days=1)
+    return workdays
 
 
 def working_month_elapsed_percentage(year, month, current_date=None, excluded_dates=None):
@@ -1782,12 +1792,8 @@ def working_month_elapsed_percentage(year, month, current_date=None, excluded_da
     if current_month > selected_month:
         return 100
 
-    excluded_dates = set(excluded_dates or [])
-    completed_workdays = sum(
-        1
-        for day in range(1, current_date.day)
-        if date(year, month, day).weekday() < 5
-        and date(year, month, day) not in excluded_dates
+    completed_workdays = count_production_workdays(
+        current_date.replace(day=1), current_date - timedelta(days=1), excluded_dates,
     )
     return round((completed_workdays / total_workdays) * 100)
 
@@ -1795,13 +1801,10 @@ def working_month_elapsed_percentage(year, month, current_date=None, excluded_da
 def cnc_elapsed_workdays(current_time=None):
     current_time = current_time or london_now()
     current_date = current_time.date()
-    month_start = current_date.replace(day=1)
-    completed_weekdays = sum(
-        1
-        for offset in range((current_date - month_start).days)
-        if (month_start + timedelta(days=offset)).weekday() < 5
+    completed_weekdays = count_production_workdays(
+        current_date.replace(day=1), current_date - timedelta(days=1),
     )
-    if current_date.weekday() >= 5:
+    if not is_production_workday(current_date):
         return float(completed_weekdays)
 
     shift_start = datetime.combine(current_date, time(9, 0))
@@ -1820,16 +1823,13 @@ def cnc_elapsed_workdays(current_time=None):
 def remaining_shift_work_hours(current_time=None, excluded_dates=None):
     current_time = current_time or london_now()
     current_date = current_time.date()
-    excluded_dates = set(excluded_dates or [])
+    excluded_dates = set(excluded_dates or ())
     month_end = date(current_date.year, current_date.month, monthrange(current_date.year, current_date.month)[1])
-    future_weekdays = sum(
-        1
-        for offset in range(1, (month_end - current_date).days + 1)
-        if (current_date + timedelta(days=offset)).weekday() < 5
-        and (current_date + timedelta(days=offset)) not in excluded_dates
+    future_weekdays = count_production_workdays(
+        current_date + timedelta(days=1), month_end, excluded_dates,
     )
     remaining_hours = future_weekdays * 7.5
-    if current_date.weekday() >= 5 or current_date in excluded_dates:
+    if not is_production_workday(current_date, excluded_dates):
         return remaining_hours
 
     shift_start = datetime.combine(current_date, time(9, 0))
@@ -8466,17 +8466,7 @@ def pods():
     )
     available_pod_variant_totals = count_pod_variants(available_pods)
     
-    # Helper: last 5 working days (Monday-Friday)
-    def get_last_n_working_days(n, reference_date):
-        working_days = []
-        d = reference_date
-        while len(working_days) < n:
-            if d.weekday() < 5:
-                working_days.append(d)
-            d -= timedelta(days=1)
-        return working_days
-    
-    last_working_days = get_last_n_working_days(5, today)
+    last_working_days = recent_production_workdays(today, 5)
 
     daily_pods = (
         CompletedPods.query
@@ -11885,10 +11875,9 @@ def predicted_finish():
             flash("Please enter a valid number.", "error")
             return redirect(url_for('predicted_finish'))
         
-        work_days = [0, 1, 2, 3, 4]
         work_hours_per_day = 8
         work_start_hour = 9
-        today = datetime.utcnow().date()
+        today = london_now().date()
         current_year = today.year
         current_month = today.month
         last_full_day = today - timedelta(days=1)
@@ -11902,8 +11891,7 @@ def predicted_finish():
             if not first_entry_date or first_entry_date >= last_full_day:
                 return None
 
-            days_worked = sum(1 for i in range((last_full_day - first_entry_date).days + 1)
-                              if (first_entry_date + timedelta(days=i)).weekday() in work_days)
+            days_worked = count_production_workdays(first_entry_date, last_full_day)
 
             records = db.session.query(func.count(model.id)).filter(
                 func.extract('year', model.date) == current_year,
@@ -11949,11 +11937,11 @@ def predicted_finish():
 
             while workdays_counted < full_days_needed:
                 finish_date += timedelta(days=1)
-                if finish_date.weekday() in work_days:
+                if is_production_workday(finish_date):
                     workdays_counted += 1
 
             if partial_day_fraction > 0:
-                while finish_date.weekday() not in work_days:
+                while not is_production_workday(finish_date):
                     finish_date += timedelta(days=1)
 
                 hours_needed_on_last_day = partial_day_fraction * work_hours_per_day
@@ -12833,17 +12821,7 @@ def bodies():
         key=lambda row: (-row["total"], row["worker"].lower())
     )
 
-    # Daily history (last 5 working days)
-    def get_last_n_working_days(n, reference_date):
-        working_days = []
-        d = reference_date
-        while len(working_days) < n:
-            if d.weekday() < 5:
-                working_days.append(d)
-            d -= timedelta(days=1)
-        return working_days
-
-    last_working_days = get_last_n_working_days(5, today)
+    last_working_days = recent_production_workdays(today, 5)
     daily_bodies = (
         CompletedTable.query
         .filter(CompletedTable.date.in_(last_working_days))
@@ -14245,17 +14223,7 @@ def top_rails():
         .scalar()
     )
 
-    # Helper: Get last 5 working days (Monday-Friday)
-    def get_last_n_working_days(n, reference_date):
-        working_days = []
-        d = reference_date
-        while len(working_days) < n:
-            if d.weekday() < 5:
-                working_days.append(d)
-            d -= timedelta(days=1)
-        return working_days
-
-    last_working_days = get_last_n_working_days(5, today)
+    last_working_days = recent_production_workdays(today, 5)
     daily_history = (
         db.session.query(
             TopRail.date,
@@ -14308,7 +14276,7 @@ def top_rails():
         mo = int(row.month)
         total_top_rails = row.total
         last_day = today.day if (yr == today.year and mo == today.month) else monthrange(yr, mo)[1]
-        work_days = sum(1 for day in range(1, last_day + 1) if date(yr, mo, day).weekday() < 5)
+        work_days = elapsed_weekdays_in_month(date(yr, mo, last_day))
         cumulative_working_hours = work_days * 7.5
         avg_hours_per_top_rail = (cumulative_working_hours / total_top_rails if total_top_rails > 0 else None)
         if avg_hours_per_top_rail is not None:
@@ -14761,7 +14729,7 @@ def top_rail_celebration_config():
 
 @app.route('/top_rail_dashboard')
 def top_rail_dashboard_view():
-    today = date.today()
+    today = london_now().date()
     start_of_week = today - timedelta(days=today.weekday())
 
     stats = {
@@ -15234,12 +15202,7 @@ def pod_dashboard_view():
         for month_holidays in bank_holidays_by_month.values()
         for holiday_date in month_holidays
     }
-    elapsed_pod_workdays = sum(
-        1
-        for day in range(1, today.day + 1)
-        if date(today.year, today.month, day).weekday() < 5
-        and date(today.year, today.month, day) not in pod_bank_holidays
-    )
+    elapsed_pod_workdays = elapsed_weekdays_in_month(today, excluded_dates=pod_bank_holidays)
     completed_pods_to_date = CompletedPods.query.filter(
         CompletedPods.date >= start_of_month,
         CompletedPods.date <= today,
@@ -15419,23 +15382,15 @@ def body_dashboard_view():
                     return worker
         return None
 
-    combined_bonus_progress = dashboard_bonus_progress(
+    bonus_progress = dashboard_bonus_progress(
         "bodies",
         today.year,
         today.month,
         exclude_workers=["Tom F"],
     )
-    bonus_progress = [
-        goal for goal in combined_bonus_progress
-        if normalize_bonus_worker_name(goal.get("worker")) != "james"
-    ]
     monthly_body_goals = [
         goal for goal in bonus_goal_progress("bodies", today.year, today.month)
         if normalize_bonus_worker_name(goal.get("worker")) != "tomf"
-    ]
-    current_body_goals = [
-        goal for goal in monthly_body_goals
-        if normalize_bonus_worker_name(goal.get("worker")) != "james"
     ]
     # The monthly team goal uses the same production total as the month card.
     # Individual deficits, carryover and next-month bonuses stay on worker cards.
@@ -15459,7 +15414,7 @@ def body_dashboard_view():
         }
     body_goal_celebrations = []
     seen_body_goal_celebration_keys = set()
-    for goal in current_body_goals:
+    for goal in monthly_body_goals:
         carryover_count = bonus_goal_carryover_count(
             "bodies",
             goal.get("worker"),
@@ -15488,8 +15443,8 @@ def body_dashboard_view():
     def average_worker_name(name):
         return map_to_worker(name) or (name or "").strip()
 
-    average_worker_names = ["Jack B"]
-    seen_average_workers = {normalize_worker_name("Jack B")}
+    average_worker_names = ["Jack B", "James"]
+    seen_average_workers = {normalize_worker_name(name) for name in average_worker_names}
     for goal in bonus_progress:
         worker_name = average_worker_name(goal.get("worker"))
         worker_key = normalize_worker_name(worker_name)
@@ -15660,12 +15615,7 @@ def body_dashboard_view():
         for month_holidays in bank_holidays_by_month.values()
         for holiday_date in month_holidays
     }
-    elapsed_body_workdays = sum(
-        1
-        for day in range(1, today.day + 1)
-        if date(today.year, today.month, day).weekday() < 5
-        and date(today.year, today.month, day) not in body_bank_holidays
-    )
+    elapsed_body_workdays = elapsed_weekdays_in_month(today, excluded_dates=body_bank_holidays)
     completed_bodies_to_date = sum(body.date <= today for body in current_month_bodies)
     stats["monthly_daily_average"] = (
         completed_bodies_to_date / elapsed_body_workdays if elapsed_body_workdays else 0
@@ -16496,22 +16446,19 @@ def working_days():
         flash("Please log in first.", "error")
         return redirect(url_for('login'))
 
-    today = date.today()
+    today = london_now().date()
     bank_holidays = fetch_uk_bank_holidays()
     current_year_holidays = {month: [day for day in days if day.year == today.year] for month, days in bank_holidays.items()}
 
     working_days_data = []
     for month in range(1, 13):
-        _, days_in_month = monthrange(today.year, month)
-        month_days = [date(today.year, month, day) for day in range(1, days_in_month + 1)]
-        weekdays = [day for day in month_days if day.weekday() < 5]
         holidays = current_year_holidays.get(month, [])
-        working_days = len(weekdays) - len([day for day in weekdays if day in holidays])
 
         working_days_data.append({
             "month": date(today.year, month, 1).strftime("%B"),
-            "total_working_days": working_days,
-            "bank_holidays": len(holidays)
+            "total_working_days": weekdays_in_month(today.year, month, excluded_dates=holidays),
+            "bank_holidays": len(holidays),
+            "last_workday": PRODUCTION_LAST_WORKDAYS.get((today.year, month)),
         })
 
     return render_template("working_days.html", working_days_data=working_days_data)
