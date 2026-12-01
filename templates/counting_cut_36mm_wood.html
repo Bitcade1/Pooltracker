@@ -38,13 +38,46 @@
         #save-status.error { color: #9a1c29; background: #fff0f0; border-color: #d79ca2; }
         #save-status.success { color: #1b6b2f; }
         .queue-panel { border-color: #b9cde9; background: #f7faff; }
-        .queue-stats-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; margin-top: 16px; }
-        .queue-stats-layout > .queue-panel { margin-top: 0; min-width: 0; }
-        .sheet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-        .sheet-stat { background: #f7faff; border: 1px solid #b9cde9; border-radius: 12px; padding: 12px 6px; color: #334155; text-align: center; }
-        .sheet-stat h2 { font-size: 1rem; margin: 0 0 5px; }
-        .sheet-stat output { display: block; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; color: #0b1c34; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-        .sheet-stat span { display: block; margin-top: 4px; font-size: 0.9rem; }
+        .queue-stats-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "queue stats"; gap: 18px; align-items: start; margin-top: 16px; }
+        .queue-stats-layout > .queue-panel { grid-area: queue; margin-top: 0; min-width: 0; }
+        .sheet-stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1vw, 12px); }
+        .sheet-stat {
+            position: relative;
+            isolation: isolate;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0.35rem;
+            box-sizing: border-box;
+            min-width: 0;
+            min-height: clamp(112px, 12vw, 138px);
+            padding: 0.85rem clamp(0.2rem, 0.75vw, 0.75rem);
+            border: 3px solid rgba(255, 255, 255, .72);
+            border-radius: 18px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, .22);
+            color: #fff;
+            text-align: center;
+        }
+        .sheet-stat[data-period="daily"] { background: linear-gradient(135deg, #065f46, #047857); }
+        .sheet-stat[data-period="weekly"] { background: linear-gradient(135deg, #0c4a6e, #0369a1); }
+        .sheet-stat[data-period="monthly"] { background: linear-gradient(135deg, #581c87, #7e22ce); }
+        .sheet-stat::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            right: -36px;
+            bottom: -52px;
+            width: 102px;
+            height: 102px;
+            border: 24px solid rgba(255, 255, 255, .12);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .sheet-stat h2 { margin: 0; color: inherit; font-size: clamp(.72rem, 1.2vw, 1.15rem); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+        .sheet-stat output { max-width: 100%; font-size: clamp(2.5rem, 4.5vw, 4.5rem); line-height: .95; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 4px 10px rgba(0, 0, 0, .28); overflow-wrap: anywhere; }
+        .sheet-stat span { color: #e2e8f0; font-size: clamp(.72rem, 1vw, .95rem); font-weight: 700; }
         #queue-focus-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1px solid #dfe3eb; border-radius: 10px; padding: 14px; margin: 14px 0; }
         .focus-switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; font-size: 1.1rem; }
         #queue-focus-6ft { appearance: none; position: relative; width: 50px; height: 28px; flex: 0 0 50px; margin: 0; border: 2px solid #64748b; border-radius: 999px; background: #e2e8f0; cursor: pointer; }
@@ -85,7 +118,7 @@
         .delta-add { color: #1b7f2a; font-weight: bold; }
         .delta-remove { color: #b00020; font-weight: bold; }
         .menu-links { display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; margin-top: 24px; }
-        @media (max-width: 900px) { .queue-stats-layout { grid-template-columns: 1fr; } }
+        @media (max-width: 900px) { .queue-stats-layout { grid-template-columns: 1fr; grid-template-areas: "stats" "queue"; } }
         @media (max-width: 800px) { .stock-grid, .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 540px) { .form-row { grid-template-columns: 1fr; } .wood-container { padding: 14px; } }
         @media (prefers-reduced-motion: reduce) { .stock-count.highlight, .queue-completion:not([hidden]), .wood-queue-card.is-next-up { animation: none; } }
@@ -118,6 +151,16 @@
         <p id="save-status" role="status" aria-live="polite" hidden></p>
 
         <div class="queue-stats-layout">
+        <aside class="sheet-stats" aria-label="Completed CNC sheets">
+            {% set sheet_period_labels = {'daily': 'Today', 'weekly': 'This Week', 'monthly': 'This Month'} %}
+            {% for period in stats %}
+            <section class="sheet-stat" data-period="{{ period.key }}" aria-labelledby="stats-{{ period.key }}-heading">
+                <h2 id="stats-{{ period.key }}-heading">{{ sheet_period_labels[period.key] }}</h2>
+                <output id="stats-{{ period.key }}-sheets">{{ period.sheets }}</output>
+                <span>Sheets cut</span>
+            </section>
+            {% endfor %}
+        </aside>
         <section class="panel queue-panel" aria-label="Upcoming CNC cuts">
             <form id="queue-focus-form" class="stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
                 <input type="hidden" name="action" value="set_focus">
@@ -156,16 +199,6 @@
             </ol>
             <p class="hint" id="queue-projected">After these 5 cuts: {{ cnc_queue.projected.sets_6ft }} complete 6ft sets and {{ cnc_queue.projected.sets_7ft }} complete 7ft sets. {% if cnc_queue.focus == '6ft' %}6ft focus is on; queued cuts add only 6ft pieces.{% else %}Batch sizes mean the mix may not be exactly 25% / 75% after every cut.{% endif %}</p>
         </section>
-        <aside class="sheet-stats" aria-label="Completed CNC sheets">
-            {% set sheet_period_labels = {'daily': 'Today', 'weekly': 'This Week', 'monthly': 'This Month'} %}
-            {% for period in stats %}
-            <section class="sheet-stat" aria-labelledby="stats-{{ period.key }}-heading">
-                <h2 id="stats-{{ period.key }}-heading">{{ sheet_period_labels[period.key] }}</h2>
-                <output id="stats-{{ period.key }}-sheets">{{ period.sheets }}</output>
-                <span>Sheets cut</span>
-            </section>
-            {% endfor %}
-        </aside>
         </div>
 
         <section class="panel">
