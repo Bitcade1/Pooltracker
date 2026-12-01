@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from datetime import datetime, timedelta, date, time, timezone
 from collections import defaultdict
 from calendar import monthrange
-from sqlalchemy import func, extract, and_, or_, text
+from sqlalchemy import func, extract, and_, or_, inspect, text
 from sqlalchemy.orm import joinedload
 import requests
 import threading
@@ -1114,6 +1114,14 @@ class PrintedPartsCount(db.Model):
     time = db.Column(db.Time, nullable=False)
 
 
+class Cut36mmWoodSheet(db.Model):
+    __tablename__ = 'cut_36mm_wood_sheet'
+
+    id = db.Column(db.Integer, primary_key=True)
+    file_key = db.Column(db.String(1), nullable=False)
+    recorded_at = db.Column(db.DateTime, nullable=False, index=True)
+
+
 class PrintedPartQuickAdd(db.Model):
     """Shared, persistent quick-add amounts for the manufactured parts page."""
     part_name = db.Column(db.String(50), primary_key=True)
@@ -1306,6 +1314,42 @@ def cut_36mm_wood_history():
     ).filter(PrintedPartsCount.part_name.in_(CUT_36MM_WOOD_PART_NAMES)).subquery()
 
 
+def ensure_cut_36mm_wood_sheet_log():
+    table = Cut36mmWoodSheet.__table__
+    if inspect(db.engine).has_table(table.name):
+        return
+
+    with db.engine.begin() as connection:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+        if inspect(connection).has_table(table.name):
+            return
+
+        database = db.engine.url.database
+        if database and database != ':memory:':
+            from backup_database import create_backup
+
+            create_backup(database, os.path.join(os.path.dirname(database), 'backups'))
+
+        # Older long-file cuts wrote two consecutive stock snapshots with the same timestamp.
+        # A standalone short-file yield is indistinguishable from a manual stock increase.
+        paired_yields = {
+            tuple((CUT_36MM_WOOD_PARTS[part], delta) for part, delta in file['yields'].items()): file_key
+            for file_key, file in CUT_36MM_WOOD_FILES.items() if len(file['yields']) == 2
+        }
+        history = cut_36mm_wood_history()
+        entries = connection.execute(history.select().order_by(history.c.date, history.c.time, history.c.id)).all()
+        recovered = []
+        for first, second in zip(entries, entries[1:]):
+            if (first.date, first.time, first.id + 1) != (second.date, second.time, second.id):
+                continue
+            file_key = paired_yields.get(((first.part_name, first.delta), (second.part_name, second.delta)))
+            if file_key:
+                recovered.append({'file_key': file_key, 'recorded_at': datetime.combine(first.date, first.time)})
+        table.create(connection)
+        if recovered:
+            connection.execute(table.insert(), recovered)
+
+
 def cut_36mm_wood_stats():
     today = london_now().date()
     periods = (
@@ -1313,13 +1357,21 @@ def cut_36mm_wood_stats():
         ("weekly", "Weekly stats", today - timedelta(days=today.weekday()), "This week - Monday to today"),
         ("monthly", "Monthly stats", today.replace(day=1), f"This month - {today:%B %Y}"),
     )
+    earliest = min(period[2] for period in periods)
+    cut_date = func.date(Cut36mmWoodSheet.recorded_at, type_=db.Date)
+    sheet_counts = db.session.query(cut_date, func.count(Cut36mmWoodSheet.id)).filter(
+        Cut36mmWoodSheet.recorded_at >= datetime.combine(earliest, time.min),
+        Cut36mmWoodSheet.recorded_at < datetime.combine(today + timedelta(days=1), time.min),
+    ).group_by(cut_date).all()
+
+    # Keep the piece totals in JSON for screens still running the previous dashboard script.
     history = cut_36mm_wood_history()
     movements = db.session.query(
         history.c.date, history.c.part_name,
         func.sum(db.case((history.c.delta > 0, history.c.delta), else_=0)).label("added"),
         func.sum(db.case((history.c.delta < 0, -history.c.delta), else_=0)).label("removed"),
     ).filter(
-        history.c.date >= min(period[2] for period in periods),
+        history.c.date >= earliest,
         history.c.date <= today,
     ).group_by(history.c.date, history.c.part_name).all()
     stats = []
@@ -1334,6 +1386,7 @@ def cut_36mm_wood_stats():
         stats.append({
             "key": key, "title": title, "label": label,
             "start": start.isoformat(), "end": today.isoformat(),
+            "sheets": sum(count for day, count in sheet_counts if day >= start),
             "added": sum(part["added"] for part in parts.values()),
             "removed": sum(part["removed"] for part in parts.values()),
             "parts": parts,
@@ -9283,6 +9336,7 @@ def manage_raw_data():
 
 @app.route('/counting_cut_36mm_wood', methods=['GET', 'POST'])
 def counting_cut_36mm_wood():
+    ensure_cut_36mm_wood_sheet_log()
     wants_json = request.accept_mimetypes.best == "application/json"
     focus_cookie = "cut_36mm_queue_focus"
     focus = request.cookies.get(focus_cookie, session.get(focus_cookie, "default"))
@@ -9364,6 +9418,8 @@ def counting_cut_36mm_wood():
                     db.session.add(new_printed_parts_snapshot(
                         CUT_36MM_WOOD_PARTS[part_key], counts[part_key] + amount, recorded_at,
                     ))
+            if key_code in CUT_36MM_WOOD_FILES:
+                db.session.add(Cut36mmWoodSheet(file_key=key_code, recorded_at=recorded_at))
             db.session.commit()
             return result(message)
         except ValueError as exc:

@@ -46,18 +46,19 @@ class Cut36mmWoodTests(unittest.TestCase):
 
     def test_each_cnc_file_adds_its_confirmed_yield(self):
         expected = {'6_long': 0, '6_short': 0, '7_long': 0, '7_short': 0}
-        for key, delta in [
+        for sheet_count, (key, delta) in enumerate([
             ('1', {'6_long': 8, '6_short': 3}),
             ('2', {'6_short': 16}),
             ('3', {'7_long': 8, '7_short': 2}),
             ('4', {'7_short': 16}),
-        ]:
+        ], start=1):
             with self.subTest(key=key):
                 for part, amount in delta.items():
                     expected[part] += amount
                 response = self.post(key_code=key)
                 self.assertEqual(200, response.status_code)
                 self.assertEqual(expected, response.json['counts'])
+                self.assertEqual(sheet_count, response.json['stats'][0]['sheets'])
         self.assertEqual(6, len(response.json['log']))
 
     def test_remove_keys_remove_one_piece_and_never_reverse_whole_batches(self):
@@ -238,10 +239,12 @@ class Cut36mmWoodTests(unittest.TestCase):
         for period in response.json['stats']:
             self.assertEqual(0, period['added'])
             self.assertEqual(0, period['removed'])
+            self.assertEqual(0, period['sheets'])
             self.assertEqual(set(tracker.CUT_36MM_WOOD_PARTS), set(period['parts']))
         page = self.client.get('/counting_cut_36mm_wood')
-        for title in (b'Daily stats', b'Weekly stats', b'Monthly stats'):
-            self.assertIn(title, page.data)
+        self.assertEqual(3, page.data.count(b'class="sheet-stat"'))
+        for key in ('daily', 'weekly', 'monthly'):
+            self.assertIn(f'id="stats-{key}-sheets">0'.encode(), page.data)
 
     def test_stats_track_cuts_corrections_and_removals_with_equal_timestamps(self):
         recorded_at = datetime(2026, 10, 26, 12, 30)
@@ -249,10 +252,12 @@ class Cut36mmWoodTests(unittest.TestCase):
             self.post(key_code='1')
             self.post(key_code='1')
             self.post(key_code='7')
+            self.post(action='adjust', part_key='7_short', amount='16')
             self.post(action='adjust', part_key='6_long', amount='5')
             response = self.post(action='set', part_key='6_long', amount='10')
             for period in response.json['stats']:
-                self.assertEqual(27, period['added'])
+                self.assertEqual(2, period['sheets'])
+                self.assertEqual(43, period['added'])
                 self.assertEqual(11, period['removed'])
                 self.assertEqual({'added': 21, 'removed': 11}, period['parts']['6_long'])
                 self.assertEqual({'added': 6, 'removed': 0}, period['parts']['6_short'])
@@ -284,6 +289,34 @@ class Cut36mmWoodTests(unittest.TestCase):
                 response = self.post(key_code='2')
             self.assertEqual(50, len(response.json['log']))
             self.assertEqual(51 * 16, response.json['stats'][0]['added'])
+            self.assertEqual(51, response.json['stats'][0]['sheets'])
+
+    def test_sheet_stats_distinguish_daily_weekly_and_monthly_totals(self):
+        for recorded_at in (
+            datetime(2026, 11, 29, 23, 59), datetime(2026, 11, 30, 0, 0),
+            datetime(2026, 11, 30, 12), datetime(2026, 12, 1, 0, 0), datetime(2026, 12, 2, 0, 0),
+        ):
+            with patch.object(tracker, 'london_now', return_value=recorded_at):
+                self.assertEqual(200, self.post(key_code='4').status_code)
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 12)):
+            response = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
+        self.assertEqual([1, 3, 1], [period['sheets'] for period in response.json['stats']])
+
+    def test_sheet_log_recovers_legacy_long_cuts_once(self):
+        tracker.Cut36mmWoodSheet.__table__.drop(tracker.db.engine)
+        recorded_at = datetime(2026, 12, 1, 8)
+        tracker.db.session.add_all(
+            tracker.new_printed_parts_snapshot(tracker.CUT_36MM_WOOD_PARTS[part], count, recorded_at)
+            for part, count in [('6_long', 8), ('6_short', 3), ('6_long', 16), ('6_short', 6), ('7_short', 16)]
+        )
+        tracker.db.session.commit()
+        with patch.object(tracker, 'london_now', return_value=recorded_at):
+            for _ in range(2):
+                response = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
+                self.assertEqual([2, 2, 2], [period['sheets'] for period in response.json['stats']])
+            response = self.post(key_code='4')
+            self.assertEqual([3, 3, 3], [period['sheets'] for period in response.json['stats']])
+        self.assertEqual(3, tracker.Cut36mmWoodSheet.query.count())
 
     def test_top_rail_shortcuts_consume_correct_wood_for_every_colour(self):
         for part_key in tracker.CUT_36MM_WOOD_PARTS:
