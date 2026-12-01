@@ -104,6 +104,22 @@ class Cut36mmWoodTests(unittest.TestCase):
             self.assertEqual(0, result.json['mdf']['working_days'])
             self.assertIsNone(result.json['mdf']['sheets_per_day'])
 
+    def test_mdf_plan_shows_sets_from_cut_stock_and_additional_sets_from_uncut_sheets(self):
+        tracker.MDFInventory.query.one().plain_mdf_36 = 22
+        tracker.db.session.add_all(
+            tracker.new_printed_parts_snapshot(tracker.CUT_36MM_WOOD_PARTS[part], count)
+            for part, count in [('6_long', 42), ('6_short', 40), ('7_long', 98), ('7_short', 101)]
+        )
+        tracker.db.session.commit()
+        response = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
+        plan = response.json['mdf']
+        self.assertEqual((69, 64, 133), (plan['current_rails'], plan['additional_rails'], plan['total_rails']))
+        self.assertEqual((32, 101), (plan['rails_6ft'], plan['rails_7ft']))
+
+        page = self.client.get('/counting_cut_36mm_wood')
+        self.assertIn(b'>69</strong> from pieces already cut', page.data)
+        self.assertIn(b'>64</strong> more from uncut sheets', page.data)
+
     def test_mdf_count_can_be_set_directly_and_respects_a_concurrent_cut(self):
         token = self.mdf_token()
         self.assertEqual(200, self.post(key_code='1').status_code)

@@ -186,8 +186,9 @@
                 <p class="hint">Cutting deadline <time id="mdf-deadline" datetime="{{ mdf.deadline }}">{{ mdf.deadline_label }}</time></p>
                 <div class="mdf-rail-plan">
                     <h3>Top rail sets after cutting all stock</h3>
-                    <p><strong data-mdf-field="total_rails">{{ mdf.total_rails }}</strong> total (<span data-mdf-field="rails_6ft">{{ mdf.rails_6ft }}</span> 6ft, <span data-mdf-field="rails_7ft">{{ mdf.rails_7ft }}</span> 7ft)</p>
-                    <p class="hint">Includes pieces already in stock and follows the current cut queue.</p>
+                    <p><strong data-mdf-field="current_rails">{{ mdf.current_rails }}</strong> from pieces already cut + <strong data-mdf-field="additional_rails">{{ mdf.additional_rails }}</strong> more from uncut sheets</p>
+                    <p><strong data-mdf-field="total_rails">{{ mdf.total_rails }}</strong> total sets (<span data-mdf-field="rails_6ft">{{ mdf.rails_6ft }}</span> 6ft, <span data-mdf-field="rails_7ft">{{ mdf.rails_7ft }}</span> 7ft)</p>
+                    <p class="hint">Each set needs two long and two short pieces. The projection follows the current cut queue.</p>
                 </div>
                 {% if mdf_csrf_token %}
                 <form class="mdf-stock-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">

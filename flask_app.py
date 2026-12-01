@@ -1355,12 +1355,16 @@ def cut_36mm_mdf_plan(counts, focus):
     holidays = {day for dates in fetch_uk_bank_holidays().values() for day in dates}
     working_days = ceil(remaining_shift_work_hours(now, excluded_dates=holidays, through=deadline) / 7.5)
     sheets_per_day = (sheets + working_days - 1) // working_days if working_days else (None if sheets else 0)
+    current = cut_36mm_wood_stock_summary({part: max(count, 0) for part, count in counts.items()})
     projected = project_cut_36mm_wood_stock(counts, sheets, focus)
+    current_rails = current["sets_6ft"] + current["sets_7ft"]
+    total_rails = projected["sets_6ft"] + projected["sets_7ft"]
     return {
         "sheets": sheets, "working_days": working_days, "sheets_per_day": sheets_per_day,
         "deadline": deadline.isoformat(), "deadline_label": deadline.strftime("%d %B"),
         "rails_6ft": projected["sets_6ft"], "rails_7ft": projected["sets_7ft"],
-        "total_rails": projected["sets_6ft"] + projected["sets_7ft"],
+        "current_rails": current_rails, "additional_rails": total_rails - current_rails,
+        "total_rails": total_rails,
     }
 
 
