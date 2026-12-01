@@ -329,6 +329,37 @@
         background: #1e293b;
     }
 
+    .extra-time-actions,
+    .extra-time-form {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+    }
+
+    .extra-time-actions {
+        align-items: flex-start;
+    }
+
+    .extra-time-editor summary {
+        cursor: pointer;
+    }
+
+    .extra-time-form {
+        align-items: flex-end;
+        margin-top: 0.55rem;
+    }
+
+    .extra-time-form input[type="number"] {
+        display: block;
+        width: 8rem;
+        max-width: 100%;
+        padding: 0.55rem;
+        border: 1px solid #9ba9bb;
+        border-radius: 5px;
+        font: inherit;
+    }
+
     .bonus-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -1205,7 +1236,7 @@
         {% else %}
             <div class="bonus-empty">No pod bonus goals are set for this month yet.</div>
         {% endif %}
-        <article class="bonus-card {% if extra_time_progress.target_hit %}is-complete{% endif %}" aria-label="Nick extra job time">
+        <article id="pod-extra-time" class="bonus-card {% if extra_time_progress.target_hit %}is-complete{% endif %}" aria-label="Nick extra job time">
             <div class="bonus-worker">
                 <span>Nick - Extra Job Time</span>
                 <span class="bonus-count">{{ extra_time_progress.completed_hours|format_number }} / {{ extra_time_progress.target_hours|format_number }} hours</span>
@@ -1214,14 +1245,35 @@
                 <div class="bonus-fill" style="width: {{ extra_time_progress.percentage_capped }}%;"></div>
             </div>
             <div class="bonus-meta">
-                <span>{{ extra_time_progress.percentage }}% complete</span>
-                {% if extra_time_progress.target_hit %}
+                {% if extra_time_progress.target_minutes %}<span>{{ extra_time_progress.percentage }}% complete</span>{% endif %}
+                {% if not extra_time_progress.target_minutes %}
+                    <span>No target set</span>
+                {% elif extra_time_progress.target_hit %}
                     <span>Goal reached</span>
                 {% else %}
                     <span>{{ extra_time_progress.remaining_minutes }} minutes to go</span>
                 {% endif %}
             </div>
-            <a class="bonus-link" href="{{ url_for('pods', _anchor='pod-extra-time') }}">Log Extra Time</a>
+            <div class="extra-time-actions">
+                <a class="bonus-link" href="{{ url_for('pods', _anchor='pod-extra-time') }}">Log Extra Time</a>
+                {% if extra_time_csrf_token %}
+                    <details class="extra-time-editor" id="pod-extra-time-editor">
+                        <summary class="bonus-link">Edit monthly target</summary>
+                        <form class="extra-time-form" method="post" action="{{ url_for('update_pod_extra_time_target') }}">
+                            <input type="hidden" name="csrf_token" value="{{ extra_time_csrf_token }}">
+                            <input type="hidden" name="target_month" value="{{ extra_time_target_month }}">
+                            <label for="pod-extra-time-target-hours">
+                                Target hours for {{ bonus_month_label }}
+                                <input id="pod-extra-time-target-hours" type="number" name="target_hours" min="0" step="0.01" value="{{ extra_time_progress.target_hours }}" required>
+                            </label>
+                            <button type="submit">Save target</button>
+                        </form>
+                    </details>
+                {% endif %}
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+                <p class="flash {{ category }}" role="status">{{ message }}</p>
+            {% endfor %}
         </article>
     </section>
 
@@ -1301,7 +1353,7 @@
     })();
 
     setInterval(function () {
-        window.poolTrackerReloadWhenReady();
+        window.poolTrackerReloadWhenReady(() => !document.getElementById('pod-extra-time-editor')?.open);
     }, 10000);
 </script>
 {% endblock %}

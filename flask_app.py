@@ -1591,6 +1591,8 @@ BONUS_GOAL_AREAS = [
     {"key": "cnc", "label": "CNC"},
 ]
 BONUS_GOAL_AREA_LABELS = {area["key"]: area["label"] for area in BONUS_GOAL_AREAS}
+POD_EXTRA_TIME_WORKER = "Nick"
+POD_DEFAULT_EXTRA_TIME_MINUTES = 450
 
 
 def ensure_bonus_goal_tables():
@@ -8082,7 +8084,7 @@ def pods():
 
             ensure_bonus_goal_tables()
             db.session.add(CushionExtraTimeLog(
-                worker_name="Nick",
+                worker_name=POD_EXTRA_TIME_WORKER,
                 minutes=minutes,
                 added_by=session['worker'],
                 recorded_at=london_now(),
@@ -8756,10 +8758,11 @@ def pods():
     ]
     extra_time_today = london_now().date()
     extra_time_progress = cushion_extra_time_progress(
-        "Nick", extra_time_today.year, extra_time_today.month, default_target_minutes=450,
+        POD_EXTRA_TIME_WORKER, extra_time_today.year, extra_time_today.month,
+        default_target_minutes=POD_DEFAULT_EXTRA_TIME_MINUTES,
     )
     extra_time_logs = CushionExtraTimeLog.query.filter(
-        CushionExtraTimeLog.worker_name == "Nick",
+        CushionExtraTimeLog.worker_name == POD_EXTRA_TIME_WORKER,
         extract('year', CushionExtraTimeLog.recorded_at) == extra_time_today.year,
         extract('month', CushionExtraTimeLog.recorded_at) == extra_time_today.month,
     ).order_by(CushionExtraTimeLog.recorded_at.desc(), CushionExtraTimeLog.id.desc()).limit(20).all()
@@ -15010,6 +15013,43 @@ def top_rail_dashboard_view():
     )
 
 
+@app.post('/pod_dashboard/extra_time_target')
+def update_pod_extra_time_target():
+    if 'worker' not in session:
+        flash("Please log in first.", "error")
+        return redirect(url_for('login'))
+    csrf_token = session.get('pod_extra_time_csrf')
+    if not csrf_token or request.form.get('csrf_token') != csrf_token:
+        abort(400, "This form has expired. Reload the Pod Dashboard and try again.")
+
+    today = london_now().date()
+    target_url = url_for('pod_dashboard_view', _anchor='pod-extra-time')
+    if request.form.get('target_month') != today.strftime('%Y-%m'):
+        flash("The month has changed. Review the new month's target before saving.", "error")
+        return redirect(target_url, code=303)
+
+    try:
+        target_minutes = float(request.form.get('target_hours', '')) * 60
+        if not 0 <= target_minutes < 2**63:
+            raise ValueError
+    except ValueError:
+        flash("Enter a valid target in hours, zero or greater.", "error")
+        return redirect(target_url, code=303)
+
+    ensure_bonus_goal_tables()
+    db.session.execute(text("BEGIN IMMEDIATE"))
+    goal = CushionExtraTimeGoal.query.filter_by(
+        worker_name=POD_EXTRA_TIME_WORKER, year=today.year, month=today.month,
+    ).first()
+    if goal is None:
+        goal = CushionExtraTimeGoal(worker_name=POD_EXTRA_TIME_WORKER, year=today.year, month=today.month)
+        db.session.add(goal)
+    goal.target_minutes = round(target_minutes)
+    db.session.commit()
+    flash(f"Nick's extra job time target for {today:%B %Y} was saved.", "success")
+    return redirect(target_url, code=303)
+
+
 @app.route('/pod_dashboard')
 def pod_dashboard_view():
     current_time = london_now()
@@ -15263,8 +15303,9 @@ def pod_dashboard_view():
         goal["remaining_workdays"] = round(goal_workdays, 2)
 
     extra_time_progress = cushion_extra_time_progress(
-        "Nick", today.year, today.month, default_target_minutes=450,
+        POD_EXTRA_TIME_WORKER, today.year, today.month, default_target_minutes=POD_DEFAULT_EXTRA_TIME_MINUTES,
     )
+    extra_time_csrf_token = session.setdefault('pod_extra_time_csrf', uuid.uuid4().hex) if 'worker' in session else None
     return render_template(
         'pod_dashboard.html',
         stats=stats,
@@ -15283,6 +15324,8 @@ def pod_dashboard_view():
         bonus_progress=bonus_progress,
         bonus_month_label=bonus_goal_month_label(today.year, today.month),
         extra_time_progress=extra_time_progress,
+        extra_time_csrf_token=extra_time_csrf_token,
+        extra_time_target_month=today.strftime('%Y-%m'),
     )
 
 

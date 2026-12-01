@@ -53,12 +53,59 @@ class PodExtraTimeTests(unittest.TestCase):
         self.assertEqual(200, response.status_code)
         return response.get_data(as_text=True)
 
+    def target_form(self, hours):
+        self.dashboard()
+        with self.client.session_transaction() as login:
+            return {'target_hours': hours, 'target_month': '2026-11', 'csrf_token': login['pod_extra_time_csrf']}
+
     def test_dashboard_has_monthly_seven_and_a_half_hour_target_without_pod_goal(self):
         html = self.dashboard()
         self.assertIn('Nick - Extra Job Time', html)
         self.assertIn('0.00 / 7.50 hours', html)
         self.assertIn('450 minutes to go', html)
         self.assertIn('/pods#pod-extra-time', html)
+        self.assertIn('Edit monthly target', html)
+
+    def test_monthly_target_can_be_edited_from_the_dashboard(self):
+        self.post('90')
+        form = self.target_form('6.25')
+        response = self.client.post('/pod_dashboard/extra_time_target', data=form, follow_redirects=True)
+        self.assertEqual(200, response.status_code)
+        self.assertTrue(response.history[0].location.endswith('/pod_dashboard#pod-extra-time'))
+        self.assertIn(b'1.50 / 6.25 hours', response.data)
+        self.assertIn(b'285 minutes to go', response.data)
+        self.assertIn(b'1.50 / 6.25 hours', self.client.get('/pods').data)
+        self.assertEqual(90, tracker.CushionExtraTimeLog.query.one().minutes)
+
+        form['target_hours'] = '0'
+        self.client.post('/pod_dashboard/extra_time_target', data=form)
+        self.assertEqual(0, tracker.CushionExtraTimeGoal.query.one().target_minutes)
+        self.assertIn('No target set', self.dashboard())
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 9)):
+            self.assertIn('0.00 / 7.50 hours', self.dashboard())
+
+    def test_invalid_target_hours_leave_the_default_in_place(self):
+        form = self.target_form('')
+        for hours in ('', '-0.001', 'nan', 'inf', '1e50', 'bad'):
+            with self.subTest(hours=hours):
+                form['target_hours'] = hours
+                response = self.client.post('/pod_dashboard/extra_time_target', data=form, follow_redirects=True)
+                self.assertIn(b'Enter a valid target in hours', response.data)
+        self.assertEqual(0, tracker.CushionExtraTimeGoal.query.count())
+
+    def test_target_editor_requires_login_and_rejects_stale_forms(self):
+        form = self.target_form('6')
+        response = self.client.post('/pod_dashboard/extra_time_target', data=dict(form, csrf_token='invalid'))
+        self.assertEqual(400, response.status_code)
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 9)):
+            response = self.client.post('/pod_dashboard/extra_time_target', data=form, follow_redirects=True)
+            self.assertIn(b'The month has changed', response.data)
+        with self.client.session_transaction() as login:
+            login.pop('worker')
+        response = self.client.post('/pod_dashboard/extra_time_target', data=form)
+        self.assertIn('/login', response.location)
+        self.assertNotIn('Edit monthly target', self.dashboard())
+        self.assertEqual(0, tracker.CushionExtraTimeGoal.query.count())
 
     def test_minutes_persist_with_author_and_leave_production_stock_unchanged(self):
         response = self.post('90')
