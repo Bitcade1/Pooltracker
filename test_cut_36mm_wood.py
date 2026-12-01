@@ -117,8 +117,8 @@ class Cut36mmWoodTests(unittest.TestCase):
         self.assertEqual((32, 101), (plan['rails_6ft'], plan['rails_7ft']))
 
         page = self.client.get('/counting_cut_36mm_wood')
-        self.assertIn(b'>69</strong> from pieces already cut', page.data)
-        self.assertIn(b'>64</strong> more from uncut sheets', page.data)
+        self.assertIn(b'data-mdf-field="current_rails">69</strong>', page.data)
+        self.assertIn(b'data-mdf-field="additional_rails">64</strong>', page.data)
 
     def test_mdf_count_can_be_set_directly_and_respects_a_concurrent_cut(self):
         token = self.mdf_token()

@@ -79,19 +79,37 @@
         .sheet-stat h2 { margin: 0; color: inherit; font-size: clamp(.72rem, 1.2vw, 1.15rem); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
         .sheet-stat output { max-width: 100%; font-size: clamp(2.5rem, 4.5vw, 4.5rem); line-height: .95; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 4px 10px rgba(0, 0, 0, .28); overflow-wrap: anywhere; }
         .sheet-stat span { color: #e2e8f0; font-size: clamp(.72rem, 1vw, .95rem); font-weight: 700; }
-        .mdf-panel { border-color: #b9cde9; background: #f7faff; }
+        .mdf-panel { border-color: #c9d8e9; border-radius: 16px; background: #fff; box-shadow: 0 8px 22px rgba(15, 23, 42, .08); }
+        .mdf-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; }
+        .mdf-header h2 { margin: 0; color: #0b1c34; font-size: clamp(1.2rem, 2vw, 1.5rem); }
+        .mdf-deadline { margin: 0; padding: 6px 10px; border-radius: 8px; background: #eef5fb; color: #334155; font-size: .82rem; }
+        .mdf-deadline time { margin-left: 4px; color: #0b3a62; font-weight: 800; white-space: nowrap; }
         .mdf-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
-        .mdf-metrics > div { min-width: 0; padding: 10px 7px; border: 1px solid #dfe3eb; border-radius: 9px; background: #fff; text-align: center; }
+        .mdf-metrics > div { display: flex; flex-direction: column; justify-content: space-between; gap: 5px; min-width: 0; padding: 10px 8px; border: 1px solid #dfe8f2; border-radius: 10px; background: #f7faff; text-align: center; }
+        .mdf-metrics .mdf-daily-target { border-color: #b5cdeb; background: #eaf3ff; }
         .mdf-metrics dt { color: #475569; font-size: .85rem; font-weight: 700; }
-        .mdf-metrics dd { margin: 4px 0 0; color: #0b1c34; font-size: clamp(1.3rem, 3vw, 2.2rem); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-        .mdf-rail-plan { padding-top: 12px; margin-top: 12px; border-top: 1px solid #dfe3eb; }
-        .mdf-rail-plan h3 { margin: 0 0 4px; font-size: 1rem; }
-        .mdf-rail-plan p { margin: 0; color: #334155; }
-        .mdf-rail-plan strong { color: #0b1c34; font-size: 1.2rem; }
-        .mdf-stock-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; }
-        .mdf-stock-form input[type="number"] { display: block; width: 8rem; box-sizing: border-box; padding: 10px; margin-top: 4px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; }
-        .mdf-count-editor { margin-top: 12px; }
-        .mdf-count-editor summary { color: #005cc5; font-weight: 700; cursor: pointer; }
+        .mdf-metrics dd { margin: 0; color: #0b1c34; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .mdf-daily-target dd { color: #0d4c91; }
+        .mdf-rail-plan { padding: clamp(10px, 2vw, 18px); margin-top: 14px; border-radius: 12px; background: linear-gradient(135deg, #10233e, #1c3e65); color: #f8fafc; }
+        .mdf-rail-plan h3 { margin: 0 0 10px; font-size: 1rem; }
+        .mdf-rail-equation { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr); align-items: center; gap: clamp(3px, 1vw, 9px); }
+        .mdf-rail-item { display: grid; align-content: center; align-self: stretch; gap: 4px; min-width: 0; padding: 8px 4px; border: 1px solid #59718e; border-radius: 8px; background: rgba(255, 255, 255, .08); text-align: center; }
+        .mdf-rail-item strong { font-size: clamp(1.35rem, 2.8vw, 2.25rem); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .mdf-rail-item span { font-size: clamp(.72rem, 1.15vw, .85rem); font-weight: 700; }
+        .mdf-rail-total { border-color: #b7d9f4; background: #e2f2ff; color: #123d63; }
+        .mdf-rail-operator { font-weight: 800; color: #c7d9ec; }
+        .mdf-rail-mix { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+        .mdf-rail-mix > span { padding: 4px 8px; border: 1px solid #59718e; border-radius: 6px; font-size: .8rem; }
+        .mdf-rail-plan .hint { margin: 0; color: #d7e5f5; font-size: .79rem; }
+        .mdf-stock-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 14px; margin-top: 14px; }
+        .mdf-stock-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0; }
+        .mdf-stock-form label { width: auto; font-size: .85rem; }
+        .mdf-stock-form input[type="number"] { display: block; width: clamp(6rem, 32vw, 8rem); max-width: 100%; box-sizing: border-box; min-height: 42px; padding: 8px; margin-top: 4px; border: 1px solid #94a3b8; border-radius: 7px; font: inherit; }
+        .mdf-stock-form button { width: auto; min-height: 42px; padding: 8px 12px; border-radius: 7px; font-weight: 700; }
+        .mdf-count-editor[open] { flex-basis: 100%; }
+        .mdf-count-editor summary { box-sizing: border-box; min-height: 42px; padding: 10px; border: 1px solid #c3d4e8; border-radius: 7px; color: #0d4c91; font-size: .9rem; font-weight: 700; cursor: pointer; }
+        .mdf-count-editor summary:hover { background: #eef5fb; }
+        .mdf-count-editor[open] .mdf-stock-form { margin-top: 9px; }
         #queue-focus-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1px solid #dfe3eb; border-radius: 10px; padding: 14px; margin: 14px 0; }
         .focus-switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; font-size: 1.1rem; }
         #queue-focus-6ft { appearance: none; position: relative; width: 50px; height: 28px; flex: 0 0 50px; margin: 0; border: 2px solid #64748b; border-radius: 999px; background: #e2e8f0; cursor: pointer; }
@@ -177,40 +195,62 @@
                 {% endfor %}
             </section>
             <section class="panel mdf-panel" aria-labelledby="mdf-plan-heading">
-                <h2 id="mdf-plan-heading">36mm MDF Stock Plan</h2>
+                <header class="mdf-header">
+                    <h2 id="mdf-plan-heading">36mm MDF Stock Plan</h2>
+                    <p class="mdf-deadline">Cutting deadline <time id="mdf-deadline" datetime="{{ mdf.deadline }}">{{ mdf.deadline_label }}</time></p>
+                </header>
                 <dl class="mdf-metrics">
                     <div><dt>Uncut sheets</dt><dd data-mdf-field="sheets">{{ mdf.sheets }}</dd></div>
                     <div><dt>Working days left</dt><dd data-mdf-field="working_days">{{ mdf.working_days }}</dd></div>
-                    <div><dt>Sheets to cut per day</dt><dd data-mdf-field="sheets_per_day">{{ mdf.sheets_per_day if mdf.sheets_per_day is not none else 'N/A' }}</dd></div>
+                    <div class="mdf-daily-target"><dt>Sheets to cut per day</dt><dd data-mdf-field="sheets_per_day">{{ mdf.sheets_per_day if mdf.sheets_per_day is not none else 'N/A' }}</dd></div>
                 </dl>
-                <p class="hint">Cutting deadline <time id="mdf-deadline" datetime="{{ mdf.deadline }}">{{ mdf.deadline_label }}</time></p>
-                <div class="mdf-rail-plan">
-                    <h3>Top rail sets after cutting all stock</h3>
-                    <p><strong data-mdf-field="current_rails">{{ mdf.current_rails }}</strong> from pieces already cut + <strong data-mdf-field="additional_rails">{{ mdf.additional_rails }}</strong> more from uncut sheets</p>
-                    <p><strong data-mdf-field="total_rails">{{ mdf.total_rails }}</strong> total sets (<span data-mdf-field="rails_6ft">{{ mdf.rails_6ft }}</span> 6ft, <span data-mdf-field="rails_7ft">{{ mdf.rails_7ft }}</span> 7ft)</p>
-                    <p class="hint">Each set needs two long and two short pieces. The projection follows the current cut queue.</p>
-                </div>
+                <section class="mdf-rail-plan" aria-labelledby="mdf-rail-plan-heading">
+                    <h3 id="mdf-rail-plan-heading">Top rail sets after cutting all stock</h3>
+                    <div class="mdf-rail-equation">
+                        <div class="mdf-rail-item">
+                            <strong data-mdf-field="current_rails">{{ mdf.current_rails }}</strong>
+                            <span>From cut pieces</span>
+                        </div>
+                        <span class="mdf-rail-operator">+</span>
+                        <div class="mdf-rail-item">
+                            <strong data-mdf-field="additional_rails">{{ mdf.additional_rails }}</strong>
+                            <span>More from uncut sheets</span>
+                        </div>
+                        <span class="mdf-rail-operator">=</span>
+                        <div class="mdf-rail-item mdf-rail-total">
+                            <strong data-mdf-field="total_rails">{{ mdf.total_rails }}</strong>
+                            <span>Projected total</span>
+                        </div>
+                    </div>
+                    <div class="mdf-rail-mix">
+                        <span><strong data-mdf-field="rails_6ft">{{ mdf.rails_6ft }}</strong> 6ft sets</span>
+                        <span><strong data-mdf-field="rails_7ft">{{ mdf.rails_7ft }}</strong> 7ft sets</span>
+                    </div>
+                    <p class="hint">Based on the current cut queue. Each set takes two long and two short pieces of the same size.</p>
+                </section>
                 {% if mdf_csrf_token %}
-                <form class="mdf-stock-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
-                    <input type="hidden" name="action" value="add_mdf_sheets">
-                    <input type="hidden" name="csrf_token" value="{{ mdf_csrf_token }}">
-                    <label for="mdf-sheets-input">Sheets received
-                        <input id="mdf-sheets-input" name="sheets" type="number" min="1" step="1" inputmode="numeric" required>
-                    </label>
-                    <button id="mdf-add-button" type="submit">Add sheets</button>
-                </form>
-                <details class="mdf-count-editor">
-                    <summary>Set uncut count</summary>
+                <div class="mdf-stock-controls">
                     <form class="mdf-stock-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
-                        <input type="hidden" name="action" value="set_mdf_sheets">
+                        <input type="hidden" name="action" value="add_mdf_sheets">
                         <input type="hidden" name="csrf_token" value="{{ mdf_csrf_token }}">
-                        <input type="hidden" name="expected_sheets" value="{{ mdf.sheets }}">
-                        <label for="mdf-count-input">Actual uncut sheets
-                            <input id="mdf-count-input" name="sheets" type="number" min="0" step="1" inputmode="numeric" value="{{ mdf.sheets }}" required>
+                        <label for="mdf-sheets-input">Sheets received
+                            <input id="mdf-sheets-input" name="sheets" type="number" min="1" step="1" inputmode="numeric" required>
                         </label>
-                        <button id="mdf-set-button" type="submit">Save count</button>
+                        <button id="mdf-add-button" type="submit">Add sheets</button>
                     </form>
-                </details>
+                    <details class="mdf-count-editor">
+                        <summary>Set uncut count</summary>
+                        <form class="mdf-stock-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
+                            <input type="hidden" name="action" value="set_mdf_sheets">
+                            <input type="hidden" name="csrf_token" value="{{ mdf_csrf_token }}">
+                            <input type="hidden" name="expected_sheets" value="{{ mdf.sheets }}">
+                            <label for="mdf-count-input">Actual uncut sheets
+                                <input id="mdf-count-input" name="sheets" type="number" min="0" step="1" inputmode="numeric" value="{{ mdf.sheets }}" required>
+                            </label>
+                            <button id="mdf-set-button" type="submit">Save count</button>
+                        </form>
+                    </details>
+                </div>
                 <p id="mdf-save-status" role="status" hidden></p>
                 {% else %}
                 <p><a href="{{ url_for('login') }}">Sign in to update sheet stock</a></p>
