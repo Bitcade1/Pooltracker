@@ -110,15 +110,39 @@ class Cut36mmWoodTests(unittest.TestCase):
             tracker.new_printed_parts_snapshot(tracker.CUT_36MM_WOOD_PARTS[part], count)
             for part, count in [('6_long', 42), ('6_short', 40), ('7_long', 98), ('7_short', 101)]
         )
+        tracker.db.session.add_all(
+            tracker.TopRailPieceCount(part_key=part, count=count)
+            for part, count in [
+                ('black_6_long', 8), ('black_6_short', 6), ('grey_oak_7_long', 19), ('grey_oak_7_short', 17),
+                ('stone_7_short', 100), ('rustic_oak_7_long', 100),
+            ]
+        )
         tracker.db.session.commit()
         response = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
         plan = response.json['mdf']
-        self.assertEqual((69, 64, 133), (plan['current_rails'], plan['additional_rails'], plan['total_rails']))
-        self.assertEqual((32, 101), (plan['rails_6ft'], plan['rails_7ft']))
+        self.assertEqual((69, 64, 11, 144), (
+            plan['current_rails'], plan['additional_rails'], plan['top_rail_piece_sets'], plan['total_rails'],
+        ))
+        self.assertEqual((35, 109), (plan['rails_6ft'], plan['rails_7ft']))
+        top_rail_page = self.client.get('/top_rail_pieces')
+        self.assertIn(b'Count Top Rail Pieces - Max: <strong style="color: red;">11</strong>', top_rail_page.data)
 
         page = self.client.get('/counting_cut_36mm_wood')
         self.assertIn(b'data-mdf-field="current_rails">69</strong>', page.data)
         self.assertIn(b'data-mdf-field="additional_rails">64</strong>', page.data)
+        self.assertIn(b'data-mdf-field="top_rail_piece_sets">11</strong>', page.data)
+
+    def test_mdf_plan_counts_a_set_once_when_its_pieces_move_to_top_rail_stock(self):
+        tracker.MDFInventory.query.one().plain_mdf_36 = 0
+        tracker.db.session.commit()
+        self.post(action='set', part_key='6_long', amount='2')
+        before = self.post(action='set', part_key='6_short', amount='2').json['mdf']
+        self.assertEqual((1, 0, 1), (before['current_rails'], before['top_rail_piece_sets'], before['total_rails']))
+
+        update = self.client.post('/top_rail_pieces', data={'piece_black_6_long': '2', 'piece_black_6_short': '2'})
+        self.assertEqual(303, update.status_code)
+        after = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'}).json['mdf']
+        self.assertEqual((0, 1, 1), (after['current_rails'], after['top_rail_piece_sets'], after['total_rails']))
 
     def test_mdf_count_can_be_set_directly_and_respects_a_concurrent_cut(self):
         token = self.mdf_token()

@@ -90,17 +90,22 @@
         .mdf-metrics dt { color: #475569; font-size: .85rem; font-weight: 700; }
         .mdf-metrics dd { margin: 0; color: #0b1c34; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
         .mdf-daily-target dd { color: #0d4c91; }
-        .mdf-rail-plan { padding: clamp(10px, 2vw, 18px); margin-top: 14px; border-radius: 12px; background: linear-gradient(135deg, #10233e, #1c3e65); color: #f8fafc; }
+        .mdf-rail-plan { container-type: inline-size; padding: clamp(10px, 2vw, 18px); margin-top: 14px; border-radius: 12px; background: linear-gradient(135deg, #10233e, #1c3e65); color: #f8fafc; }
         .mdf-rail-plan h3 { margin: 0 0 10px; font-size: 1rem; }
-        .mdf-rail-equation { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr); align-items: center; gap: clamp(3px, 1vw, 9px); }
+        .mdf-rail-equation { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.1fr); align-items: center; gap: clamp(3px, 1vw, 9px); }
         .mdf-rail-item { display: grid; align-content: center; align-self: stretch; gap: 4px; min-width: 0; padding: 8px 4px; border: 1px solid #59718e; border-radius: 8px; background: rgba(255, 255, 255, .08); text-align: center; }
         .mdf-rail-item strong { font-size: clamp(1.35rem, 2.8vw, 2.25rem); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
         .mdf-rail-item span { font-size: clamp(.72rem, 1.15vw, .85rem); font-weight: 700; }
+        .mdf-rail-item a { color: inherit; text-underline-offset: 3px; }
         .mdf-rail-total { border-color: #b7d9f4; background: #e2f2ff; color: #123d63; }
         .mdf-rail-operator { font-weight: 800; color: #c7d9ec; }
         .mdf-rail-mix { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
         .mdf-rail-mix > span { padding: 4px 8px; border: 1px solid #59718e; border-radius: 6px; font-size: .8rem; }
         .mdf-rail-plan .hint { margin: 0; color: #d7e5f5; font-size: .79rem; }
+        @container (max-width: 430px) {
+            .mdf-rail-equation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .mdf-rail-operator { display: none; }
+        }
         .mdf-stock-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 14px; margin-top: 14px; }
         .mdf-stock-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0; }
         .mdf-stock-form label { width: auto; font-size: .85rem; }
@@ -209,12 +214,17 @@
                     <div class="mdf-rail-equation">
                         <div class="mdf-rail-item">
                             <strong data-mdf-field="current_rails">{{ mdf.current_rails }}</strong>
-                            <span>From cut pieces</span>
+                            <span>From cut MDF</span>
                         </div>
                         <span class="mdf-rail-operator">+</span>
                         <div class="mdf-rail-item">
                             <strong data-mdf-field="additional_rails">{{ mdf.additional_rails }}</strong>
                             <span>More from uncut sheets</span>
+                        </div>
+                        <span class="mdf-rail-operator">+</span>
+                        <div class="mdf-rail-item">
+                            <strong data-mdf-field="top_rail_piece_sets">{{ mdf.top_rail_piece_sets }}</strong>
+                            <span><a href="{{ url_for('top_rail_pieces') }}">Top Rail Pieces</a></span>
                         </div>
                         <span class="mdf-rail-operator">=</span>
                         <div class="mdf-rail-item mdf-rail-total">
@@ -226,7 +236,7 @@
                         <span><strong data-mdf-field="rails_6ft">{{ mdf.rails_6ft }}</strong> 6ft sets</span>
                         <span><strong data-mdf-field="rails_7ft">{{ mdf.rails_7ft }}</strong> 7ft sets</span>
                     </div>
-                    <p class="hint">Based on the current cut queue. Each set takes two long and two short pieces of the same size.</p>
+                    <p class="hint">The MDF projection follows the current cut queue. Each set takes two long and two short pieces of the same size.</p>
                 </section>
                 {% if mdf_csrf_token %}
                 <div class="mdf-stock-controls">

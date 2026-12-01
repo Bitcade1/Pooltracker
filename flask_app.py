@@ -1239,6 +1239,23 @@ def cut_36mm_wood_stock_summary(counts):
     }
 
 
+def top_rail_piece_stock_counts():
+    if not inspect(db.session.connection()).has_table(TopRailPieceCount.__table__.name):
+        return {}
+    return dict(db.session.query(TopRailPieceCount.part_key, TopRailPieceCount.count).all())
+
+
+def top_rail_piece_set_counts(counts):
+    """Count complete sets of matching size and colour, as on Top Rail Pieces."""
+    return {
+        size: sum(
+            min(counts.get(f"{color}_{size}_long", 0), counts.get(f"{color}_{size}_short", 0)) // 2
+            for color in LAMINATE_COLOR_KEY_TO_LABEL
+        )
+        for size in ("6", "7")
+    }
+
+
 def build_cut_36mm_wood_queue(counts, focus="default"):
     """Plan five cuts for the usual size mix, or balanced 6ft stock only."""
     focus = "6ft" if focus == "6ft" else "default"
@@ -1346,25 +1363,27 @@ def project_cut_36mm_wood_stock(counts, sheets, focus):
     return cut_36mm_wood_stock_summary({"6_long": long_6, "6_short": short_6, "7_long": long_7, "7_short": short_7})
 
 
-def cut_36mm_mdf_plan(counts, focus):
+def cut_36mm_mdf_plan(counts, focus, holidays):
     inventory = MDFInventory.query.first()
     sheets = max(inventory.plain_mdf_36, 0) if inventory else 0
     now = london_now()
     period = (now.year, now.month)
     deadline = PRODUCTION_LAST_WORKDAYS.get(period, date(*period, monthrange(*period)[1]))
-    holidays = {day for dates in fetch_uk_bank_holidays().values() for day in dates}
     working_days = ceil(remaining_shift_work_hours(now, excluded_dates=holidays, through=deadline) / 7.5)
     sheets_per_day = (sheets + working_days - 1) // working_days if working_days else (None if sheets else 0)
     current = cut_36mm_wood_stock_summary({part: max(count, 0) for part, count in counts.items()})
     projected = project_cut_36mm_wood_stock(counts, sheets, focus)
+    piece_sets = top_rail_piece_set_counts(top_rail_piece_stock_counts())
     current_rails = current["sets_6ft"] + current["sets_7ft"]
-    total_rails = projected["sets_6ft"] + projected["sets_7ft"]
+    projected_cut_rails = projected["sets_6ft"] + projected["sets_7ft"]
+    rails_6ft = projected["sets_6ft"] + piece_sets["6"]
+    rails_7ft = projected["sets_7ft"] + piece_sets["7"]
     return {
         "sheets": sheets, "working_days": working_days, "sheets_per_day": sheets_per_day,
         "deadline": deadline.isoformat(), "deadline_label": deadline.strftime("%d %B"),
-        "rails_6ft": projected["sets_6ft"], "rails_7ft": projected["sets_7ft"],
-        "current_rails": current_rails, "additional_rails": total_rails - current_rails,
-        "total_rails": total_rails,
+        "rails_6ft": rails_6ft, "rails_7ft": rails_7ft,
+        "current_rails": current_rails, "additional_rails": projected_cut_rails - current_rails,
+        "top_rail_piece_sets": sum(piece_sets.values()), "total_rails": rails_6ft + rails_7ft,
     }
 
 
@@ -9425,12 +9444,18 @@ def counting_cut_36mm_wood():
         focus = "default"
 
     def dashboard_state():
-        counts = cut_36mm_wood_counts()
-        return {
-            "counts": counts, "cnc_queue": build_cut_36mm_wood_queue(counts, focus),
-            "stats": cut_36mm_wood_stats(), "mdf": cut_36mm_mdf_plan(counts, focus),
-            "page_revision": cut_36mm_wood_page_revision(),
-        }
+        holidays = {day for dates in fetch_uk_bank_holidays().values() for day in dates}
+        # Raw pieces and finished pieces move in one write. Read both in the same snapshot.
+        db.session.execute(text("BEGIN"))
+        try:
+            counts = cut_36mm_wood_counts()
+            return {
+                "counts": counts, "cnc_queue": build_cut_36mm_wood_queue(counts, focus),
+                "stats": cut_36mm_wood_stats(), "mdf": cut_36mm_mdf_plan(counts, focus, holidays),
+                "page_revision": cut_36mm_wood_page_revision(),
+            }
+        finally:
+            db.session.rollback()
 
     def result(message, status=200):
         if wants_json:
@@ -20539,13 +20564,11 @@ def top_rail_pieces():
         return redirect(url_for('top_rail_pieces'))
 
     # Display counts
-    counts = {}
-    all_parts = TopRailPieceCount.query.all()
-    for part in all_parts:
-        counts[f"piece_{part.part_key}"] = part.count
+    stock_counts = top_rail_piece_stock_counts()
+    counts = {f"piece_{part_key}": count for part_key, count in stock_counts.items()}
     
     # Calculate total pieces and max top rails we can make
-    colors = ['black', 'rustic_oak', 'grey_oak', 'stone', 'rustic_black']
+    colors = LAMINATE_COLOR_KEY_TO_LABEL
     total_6ft_short = 0
     total_6ft_long = 0
     total_7ft_short = 0
@@ -20558,21 +20581,7 @@ def top_rail_pieces():
     total_6ft_pieces = total_6ft_short + total_6ft_long
     total_7ft_pieces = total_7ft_short + total_7ft_long
 
-    max_top_rails = 0
-    for color in colors:
-        # For 6ft
-        short_6 = counts.get(f'piece_{color}_6_short', 0)
-        long_6 = counts.get(f'piece_{color}_6_long', 0)
-        # Each top rail requires 2 short and 2 long pieces.
-        # The number of rails is limited by the minimum of sets you can make.
-        max_6ft = min(short_6 // 2, long_6 // 2)
-        
-        # For 7ft
-        short_7 = counts.get(f'piece_{color}_7_short', 0)
-        long_7 = counts.get(f'piece_{color}_7_long', 0)
-        max_7ft = min(short_7 // 2, long_7 // 2)
-        
-        max_top_rails += max_6ft + max_7ft
+    max_top_rails = sum(top_rail_piece_set_counts(stock_counts).values())
     
     return render_template(
         'top_rail_pieces.html',
