@@ -16,6 +16,8 @@
         .stock-size-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .rail-capacity { margin-top: 8px; padding: 10px; border: 1px solid var(--cut-accent); border-radius: 10px; background: var(--cut-soft); color: var(--cut-accent); text-align: center; font-weight: 700; }
         .rail-capacity strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; margin-left: 6px; }
+        .rail-capacity-total { margin-top: 6px; padding-top: 6px; border-top: 1px solid #cbd5e1; font-size: .9rem; }
+        .rail-capacity-total strong { font-size: 1.2rem; }
         .stock-card { background: var(--cut-soft); border: 1px solid var(--cut-accent); border-left-width: 8px; border-radius: 10px; padding: 14px; text-align: center; }
         .stock-card h2 { font-size: 1.2rem; font-weight: 800; color: #0b1c34; margin: 0 0 6px; }
         .stock-card > span { color: #334155; font-weight: 600; }
@@ -181,7 +183,13 @@
                     </section>
                     {% endfor %}
                 </div>
-                <div class="rail-capacity">Complete {{ size }}ft top rails: <strong id="rail-capacity-{{ size }}">{{ cnc_queue.current['sets_' ~ size ~ 'ft'] }}</strong></div>
+                {% set stock_field = 'in_stock_rails_' ~ size ~ 'ft' %}
+                <div class="rail-capacity">
+                    <div>Complete {{ size }}ft top rails: <strong id="rail-capacity-{{ size }}">{{ cnc_queue.current['sets_' ~ size ~ 'ft'] }}</strong></div>
+                    <div class="rail-capacity-total">
+                        Total including Top Rail Pieces <strong data-mdf-field="{{ stock_field }}">{{ mdf[stock_field] }}</strong>
+                    </div>
+                </div>
             </div>
             {% endfor %}
         </div>

@@ -1381,6 +1381,8 @@ def cut_36mm_mdf_plan(counts, focus, holidays):
     return {
         "sheets": sheets, "working_days": working_days, "sheets_per_day": sheets_per_day,
         "deadline": deadline.isoformat(), "deadline_label": deadline.strftime("%d %B"),
+        "in_stock_rails_6ft": current["sets_6ft"] + piece_sets["6"],
+        "in_stock_rails_7ft": current["sets_7ft"] + piece_sets["7"],
         "rails_6ft": rails_6ft, "rails_7ft": rails_7ft,
         "current_rails": current_rails, "additional_rails": projected_cut_rails - current_rails,
         "top_rail_piece_sets": sum(piece_sets.values()), "total_rails": rails_6ft + rails_7ft,

@@ -123,6 +123,7 @@ class Cut36mmWoodTests(unittest.TestCase):
         self.assertEqual((69, 64, 11, 144), (
             plan['current_rails'], plan['additional_rails'], plan['top_rail_piece_sets'], plan['total_rails'],
         ))
+        self.assertEqual((23, 57), (plan['in_stock_rails_6ft'], plan['in_stock_rails_7ft']))
         self.assertEqual((35, 109), (plan['rails_6ft'], plan['rails_7ft']))
         top_rail_page = self.client.get('/top_rail_pieces')
         self.assertIn(b'Count Top Rail Pieces - Max: <strong style="color: red;">11</strong>', top_rail_page.data)
@@ -131,6 +132,8 @@ class Cut36mmWoodTests(unittest.TestCase):
         self.assertIn(b'data-mdf-field="current_rails">69</strong>', page.data)
         self.assertIn(b'data-mdf-field="additional_rails">64</strong>', page.data)
         self.assertIn(b'data-mdf-field="top_rail_piece_sets">11</strong>', page.data)
+        self.assertIn(b'data-mdf-field="in_stock_rails_6ft">23</strong>', page.data)
+        self.assertIn(b'data-mdf-field="in_stock_rails_7ft">57</strong>', page.data)
 
     def test_mdf_plan_counts_a_set_once_when_its_pieces_move_to_top_rail_stock(self):
         tracker.MDFInventory.query.one().plain_mdf_36 = 0
@@ -138,11 +141,13 @@ class Cut36mmWoodTests(unittest.TestCase):
         self.post(action='set', part_key='6_long', amount='2')
         before = self.post(action='set', part_key='6_short', amount='2').json['mdf']
         self.assertEqual((1, 0, 1), (before['current_rails'], before['top_rail_piece_sets'], before['total_rails']))
+        self.assertEqual(1, before['in_stock_rails_6ft'])
 
         update = self.client.post('/top_rail_pieces', data={'piece_black_6_long': '2', 'piece_black_6_short': '2'})
         self.assertEqual(303, update.status_code)
         after = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'}).json['mdf']
         self.assertEqual((0, 1, 1), (after['current_rails'], after['top_rail_piece_sets'], after['total_rails']))
+        self.assertEqual(1, after['in_stock_rails_6ft'])
 
     def test_mdf_count_can_be_set_directly_and_respects_a_concurrent_cut(self):
         token = self.mdf_token()
