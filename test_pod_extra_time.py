@@ -1,6 +1,6 @@
 import os
 import unittest
-from datetime import datetime
+from datetime import date, datetime, time
 from unittest.mock import patch
 
 from flask import Flask
@@ -53,10 +53,10 @@ class PodExtraTimeTests(unittest.TestCase):
         self.assertEqual(200, response.status_code)
         return response.get_data(as_text=True)
 
-    def target_form(self, hours):
+    def target_form(self, hours, month='2026-11'):
         self.dashboard()
         with self.client.session_transaction() as login:
-            return {'target_hours': hours, 'target_month': '2026-11', 'csrf_token': login['pod_extra_time_csrf']}
+            return {'target_hours': hours, 'target_month': month, 'csrf_token': login['pod_extra_time_csrf']}
 
     def test_dashboard_has_monthly_seven_and_a_half_hour_target_without_pod_goal(self):
         html = self.dashboard()
@@ -169,6 +169,53 @@ class PodExtraTimeTests(unittest.TestCase):
         self.assertIn('Goal reached', html)
         self.assertIn('style="width: 100%;"', html)
         self.assertNotIn('-30 minutes to go', html)
+
+    def test_nicks_pod_pace_changes_when_extra_time_is_logged(self):
+        tracker.db.session.add_all(
+            tracker.BonusGoal(area='pods', worker_name=worker, target_count=70, year=2026, month=12)
+            for worker in ('Nick', 'Another worker')
+        )
+        tracker.db.session.commit()
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 9)):
+            form = self.target_form('15', month='2026-12')
+            self.assertEqual(303, self.client.post('/pod_dashboard/extra_time_target', data=form).status_code)
+            html = self.dashboard()
+            self.assertIn('900 minutes reserved for extra jobs', html)
+            self.assertIn('Needed/day: 5.84 pods', html)
+            self.assertEqual(1, html.count('Needed/day: 5.00 pods'))
+
+            self.post('450')
+            html = self.dashboard()
+            self.assertIn('450 minutes reserved for extra jobs', html)
+            self.assertIn('Needed/day: 5.39 pods', html)
+            self.assertEqual(1, html.count('Needed/day: 5.00 pods'))
+
+            self.post('450')
+            html = self.dashboard()
+            self.assertNotIn('minutes reserved for extra jobs', html)
+            self.assertEqual(2, html.count('Needed/day: 5.00 pods'))
+
+    def test_pod_pace_shows_na_if_extra_jobs_take_all_available_time(self):
+        tracker.db.session.add(tracker.BonusGoal(
+            area='pods', worker_name='Nick', target_count=7, year=2026, month=12,
+        ))
+        tracker.db.session.commit()
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 18, 9)):
+            self.assertIn('Needed/day: N/A pods', self.dashboard())
+
+    def test_next_pod_goal_reserves_extra_time_for_its_own_month(self):
+        tracker.db.session.add_all([
+            tracker.BonusGoal(area='pods', worker_name='Nick', target_count=1, year=2026, month=11),
+            tracker.BonusGoal(area='pods', worker_name='Nick', target_count=70, year=2026, month=12),
+            tracker.CompletedPods(worker='Nick', date=date(2026, 11, 4), serial_number='1000',
+                                  start_time=time(8), finish_time=time(9)),
+            tracker.CushionExtraTimeGoal(worker_name='Nick', target_minutes=900, year=2026, month=12),
+        ])
+        tracker.db.session.commit()
+        html = self.dashboard()
+        self.assertIn('Nick - December 2026 Goal', html)
+        self.assertIn('900 minutes reserved for extra jobs', html)
+        self.assertIn('Needed/day: 5.84 pods', html)
 
 
 if __name__ == '__main__':

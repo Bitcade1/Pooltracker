@@ -1217,7 +1217,7 @@
                         </div>
                         <div class="bonus-meta">
                             <span>{{ goal.percentage }}%</span>
-                            <span class="bonus-needed" title="{{ goal.remaining_workdays }} working-day equivalents remaining; based on the 09:00-17:00 shift with lunch excluded">
+                            <span class="bonus-needed" title="{{ goal.remaining_workdays }} working-day equivalents left for pods. A full working day is 7.5 hours.{% if goal.extra_job_minutes_reserved %} {{ goal.extra_job_minutes_reserved }} minutes reserved for extra jobs.{% endif %}">
                                 Needed/day: {{ goal.needed_per_day }} pods
                             </span>
                             {% if goal.next_bonus and goal.target_hit %}

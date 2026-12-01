@@ -1631,6 +1631,12 @@ def cushion_extra_time_progress(worker_name, year, month, default_target_minutes
     }
 
 
+def pod_extra_time_progress(year, month):
+    return cushion_extra_time_progress(
+        POD_EXTRA_TIME_WORKER, year, month, default_target_minutes=POD_DEFAULT_EXTRA_TIME_MINUTES,
+    )
+
+
 def cnc_is_colour_offcut(job_name):
     compact = re.sub(r"[^a-z0-9]+", "", (job_name or "").lower())
     return compact in {"colouroffcut", "colouroffcuts", "coloroffcut", "coloroffcuts"}
@@ -8757,10 +8763,7 @@ def pods():
         for part in PODS_QUICK_ADD_PARTS
     ]
     extra_time_today = london_now().date()
-    extra_time_progress = cushion_extra_time_progress(
-        POD_EXTRA_TIME_WORKER, extra_time_today.year, extra_time_today.month,
-        default_target_minutes=POD_DEFAULT_EXTRA_TIME_MINUTES,
-    )
+    extra_time_progress = pod_extra_time_progress(extra_time_today.year, extra_time_today.month)
     extra_time_logs = CushionExtraTimeLog.query.filter(
         CushionExtraTimeLog.worker_name == POD_EXTRA_TIME_WORKER,
         extract('year', CushionExtraTimeLog.recorded_at) == extra_time_today.year,
@@ -15281,10 +15284,13 @@ def pod_dashboard_view():
         excluded_dates=pod_bank_holidays,
     )
     bonus_progress = dashboard_bonus_progress("pods", today.year, today.month)
+    extra_time_progress = pod_extra_time_progress(today.year, today.month)
+    extra_time_worker_key = normalize_bonus_worker_name(POD_EXTRA_TIME_WORKER)
+    shift_hours = 7.5
     remaining_pod_pace_workdays = remaining_shift_work_hours(
         current_time,
         excluded_dates=pod_bank_holidays,
-    ) / 7.5
+    ) / shift_hours
     for goal in bonus_progress:
         goal_workdays = remaining_pod_pace_workdays
         if goal.get("next_bonus"):
@@ -15293,6 +15299,13 @@ def pod_dashboard_view():
                 goal["period_month"],
                 excluded_dates=pod_bank_holidays,
             )
+        if normalize_bonus_worker_name(goal["worker"]) == extra_time_worker_key:
+            goal_extra_time = extra_time_progress
+            if goal.get("next_bonus"):
+                goal_extra_time = pod_extra_time_progress(goal["period_year"], goal["period_month"])
+            extra_minutes = goal_extra_time["remaining_minutes"]
+            goal["extra_job_minutes_reserved"] = extra_minutes
+            goal_workdays = max(goal_workdays - extra_minutes / (shift_hours * 60), 0)
         if goal["remaining"] <= 0:
             goal["needed_per_day"] = "0.00"
         elif goal_workdays <= 0:
@@ -15302,9 +15315,6 @@ def pod_dashboard_view():
             goal["needed_per_day"] = f"{needed_per_day:.2f}"
         goal["remaining_workdays"] = round(goal_workdays, 2)
 
-    extra_time_progress = cushion_extra_time_progress(
-        POD_EXTRA_TIME_WORKER, today.year, today.month, default_target_minutes=POD_DEFAULT_EXTRA_TIME_MINUTES,
-    )
     extra_time_csrf_token = session.setdefault('pod_extra_time_csrf', uuid.uuid4().hex) if 'worker' in session else None
     return render_template(
         'pod_dashboard.html',
