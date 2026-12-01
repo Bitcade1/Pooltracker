@@ -88,8 +88,10 @@
         .mdf-rail-plan h3 { margin: 0 0 4px; font-size: 1rem; }
         .mdf-rail-plan p { margin: 0; color: #334155; }
         .mdf-rail-plan strong { color: #0b1c34; font-size: 1.2rem; }
-        .mdf-add-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; }
-        .mdf-add-form input[type="number"] { display: block; width: 8rem; box-sizing: border-box; padding: 10px; margin-top: 4px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; }
+        .mdf-stock-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; }
+        .mdf-stock-form input[type="number"] { display: block; width: 8rem; box-sizing: border-box; padding: 10px; margin-top: 4px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; }
+        .mdf-count-editor { margin-top: 12px; }
+        .mdf-count-editor summary { color: #005cc5; font-weight: 700; cursor: pointer; }
         #queue-focus-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1px solid #dfe3eb; border-radius: 10px; padding: 14px; margin: 14px 0; }
         .focus-switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; font-size: 1.1rem; }
         #queue-focus-6ft { appearance: none; position: relative; width: 50px; height: 28px; flex: 0 0 50px; margin: 0; border: 2px solid #64748b; border-radius: 999px; background: #e2e8f0; cursor: pointer; }
@@ -188,7 +190,7 @@
                     <p class="hint">Includes pieces already in stock and follows the current cut queue.</p>
                 </div>
                 {% if mdf_csrf_token %}
-                <form class="mdf-add-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
+                <form class="mdf-stock-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
                     <input type="hidden" name="action" value="add_mdf_sheets">
                     <input type="hidden" name="csrf_token" value="{{ mdf_csrf_token }}">
                     <label for="mdf-sheets-input">Sheets received
@@ -196,9 +198,21 @@
                     </label>
                     <button id="mdf-add-button" type="submit">Add sheets</button>
                 </form>
+                <details class="mdf-count-editor">
+                    <summary>Set uncut count</summary>
+                    <form class="mdf-stock-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
+                        <input type="hidden" name="action" value="set_mdf_sheets">
+                        <input type="hidden" name="csrf_token" value="{{ mdf_csrf_token }}">
+                        <input type="hidden" name="expected_sheets" value="{{ mdf.sheets }}">
+                        <label for="mdf-count-input">Actual uncut sheets
+                            <input id="mdf-count-input" name="sheets" type="number" min="0" step="1" inputmode="numeric" value="{{ mdf.sheets }}" required>
+                        </label>
+                        <button id="mdf-set-button" type="submit">Save count</button>
+                    </form>
+                </details>
                 <p id="mdf-save-status" role="status" hidden></p>
                 {% else %}
-                <p><a href="{{ url_for('login') }}">Sign in to add sheets</a></p>
+                <p><a href="{{ url_for('login') }}">Sign in to update sheet stock</a></p>
                 {% endif %}
             </section>
         </aside>
@@ -328,7 +342,11 @@
         const statusElement = document.getElementById('save-status');
         const queueStatus = document.getElementById('queue-save-status');
         const nextButton = document.getElementById('queue-log-next');
-        const mdfAddButton = document.getElementById('mdf-add-button');
+        const mdfButtons = {
+            add_mdf_sheets: document.getElementById('mdf-add-button'),
+            set_mdf_sheets: document.getElementById('mdf-set-button'),
+        };
+        const mdfCountInput = document.getElementById('mdf-count-input');
         const mdfStatus = document.getElementById('mdf-save-status');
         let requestQueue = Promise.resolve();
         let pendingRequests = 0;
@@ -338,8 +356,8 @@
         function reloadUpdatedPageWhenIdle() {
             if (!pageUpdateAvailable || pendingRequests || document.hidden) return;
             if (document.activeElement.closest('input:not([type="checkbox"]), select, textarea, [contenteditable]:not([contenteditable="false"])')) return;
-            if ([...document.querySelectorAll('.form-row input[type="number"], #mdf-sheets-input')].some(input =>
-                input.value !== '' && savedManualEntries.get(input.form) !== new URLSearchParams(new FormData(input.form)).toString()
+            if ([...document.querySelectorAll('.form-row input[type="number"], .mdf-stock-form input[type="number"]')].some(input =>
+                input.value !== input.defaultValue && savedManualEntries.get(input.form) !== new URLSearchParams(new FormData(input.form)).toString()
             )) return;
             window.location.reload();
         }
@@ -371,6 +389,13 @@
             card.classList.add('is-next-up');
         }
 
+        function refreshMdfCountInput(sheets) {
+            if (!mdfCountInput) return;
+            mdfCountInput.defaultValue = sheets;
+            mdfCountInput.value = sheets;
+            mdfCountInput.form.elements.expected_sheets.value = sheets;
+        }
+
         function renderStock(data, updateQueue = true) {
             Object.entries(data.counts).forEach(([key, count]) => {
                 const output = document.getElementById('count-' + key);
@@ -393,6 +418,9 @@
                 const deadline = document.getElementById('mdf-deadline');
                 deadline.dateTime = data.mdf.deadline;
                 deadline.textContent = data.mdf.deadline_label;
+                if (mdfCountInput && mdfCountInput.value === mdfCountInput.defaultValue) {
+                    refreshMdfCountInput(data.mdf.sheets);
+                }
             }
             const logBody = document.getElementById('wood-log-body');
             logBody.replaceChildren();
@@ -441,11 +469,12 @@
         }
 
         function queueRequest(body = null) {
-            const isMdfAddition = body?.get('action') === 'add_mdf_sheets';
-            const feedback = isMdfAddition ? mdfStatus : statusElement;
-            if (isMdfAddition) {
-                if (mdfAddButton.disabled) return;
-                mdfAddButton.disabled = true;
+            const action = body?.get('action');
+            const mdfButton = mdfButtons[action];
+            const feedback = mdfButton ? mdfStatus : statusElement;
+            if (mdfButton) {
+                if (mdfButton.disabled) return;
+                mdfButton.disabled = true;
             }
             pendingRequests += 1;
             if (body) {
@@ -474,28 +503,31 @@
                     }
                     const savedCut = response.ok && data.success && isCut;
                     if (data.counts) renderStock(data, !savedCut);
+                    if (action === 'set_mdf_sheets' && data.mdf && (data.success || response.status === 409)) {
+                        refreshMdfCountInput(data.mdf.sheets);
+                    }
                     if (!response.ok || !data.success) {
                         showStatus(data.message || 'Unable to save the count.', 'error', feedback);
-                        if (!isMdfAddition) showQueueStatus(data.message || 'Unable to save the count.', 'error');
+                        if (!mdfButton) showQueueStatus(data.message || 'Unable to save the count.', 'error');
                     } else if (body) {
-                        if (['adjust', 'set'].includes(body.get('action'))) {
-                            const form = document.getElementById(body.get('action') + '-amount').form;
+                        if (['adjust', 'set'].includes(action)) {
+                            const form = document.getElementById(action + '-amount').form;
                             savedManualEntries.set(form, body.toString());
                         }
-                        if (isMdfAddition) mdfAddButton.form.reset();
+                        if (action === 'add_mdf_sheets') mdfButton.form.reset();
                         showStatus(data.message, 'success', feedback);
                         if (savedCut) await confirmCut(cutKey, data);
-                        else if (!isMdfAddition) showQueueStatus(data.message, 'success');
+                        else if (!mdfButton) showQueueStatus(data.message, 'success');
                     }
                 } catch (error) {
                     const message = body ? 'Could not confirm the save. Refresh the counts before repeating the action.' : 'Could not refresh counts. Check your connection.';
                     showStatus(message, 'error', feedback);
-                    if (!isMdfAddition) showQueueStatus(message, 'error');
+                    if (!mdfButton) showQueueStatus(message, 'error');
                 } finally {
                     pendingRequests -= 1;
                     nextButton.textContent = 'Log Next Cut';
                     if (!pendingRequests) nextButton.disabled = false;
-                    if (isMdfAddition) mdfAddButton.disabled = false;
+                    if (mdfButton) mdfButton.disabled = false;
                     reloadUpdatedPageWhenIdle();
                 }
             });

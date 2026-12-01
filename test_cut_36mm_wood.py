@@ -77,32 +77,51 @@ class Cut36mmWoodTests(unittest.TestCase):
         tracker.db.session.commit()
         with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 9)):
             token = self.mdf_token()
-            added = self.post(action='add_mdf_sheets', sheets='10', csrf_token=token)
+            added = self.post(action='add_mdf_sheets', sheets='15', csrf_token=token)
             self.assertEqual(200, added.status_code)
             plan = added.json['mdf']
-            self.assertEqual((10, 9, 2, '2026-12-11'), (
+            self.assertEqual((15, 14, 2, '2026-12-18'), (
                 plan['sheets'], plan['working_days'], plan['sheets_per_day'], plan['deadline'],
             ))
             self.assertEqual(0, tracker.Cut36mmWoodSheet.query.count())
             next_key = added.json['cnc_queue']['cuts'][0]['key_code']
             cut = self.post(key_code=next_key)
-            self.assertEqual((9, 1), (cut.json['mdf']['sheets'], cut.json['mdf']['sheets_per_day']))
+            self.assertEqual((14, 1), (cut.json['mdf']['sheets'], cut.json['mdf']['sheets_per_day']))
             self.assertEqual(plan['total_rails'], cut.json['mdf']['total_rails'])
             self.post(action='adjust', part_key='6_long', amount='10')
-            self.assertEqual(9, tracker.MDFInventory.query.one().plain_mdf_36)
+            self.assertEqual(14, tracker.MDFInventory.query.one().plain_mdf_36)
             self.assertEqual(1, tracker.Cut36mmWoodSheet.query.count())
             inventory_page = self.client.get('/admin/mdf_inventory')
-            self.assertIn(b'36mm Plain MDF: 9', inventory_page.data)
+            self.assertIn(b'36mm Plain MDF: 14', inventory_page.data)
 
     def test_mdf_plan_stops_at_the_deadline_and_excludes_holidays(self):
-        with patch.object(tracker, 'fetch_uk_bank_holidays', return_value={12: [date(2026, 12, 10)]}), \
-                patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 9, 9)):
+        with patch.object(tracker, 'fetch_uk_bank_holidays', return_value={12: [date(2026, 12, 17)]}), \
+                patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 16, 9)):
             result = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
             self.assertEqual(2, result.json['mdf']['working_days'])
-        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 11, 17)):
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 18, 17)):
             result = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
             self.assertEqual(0, result.json['mdf']['working_days'])
             self.assertIsNone(result.json['mdf']['sheets_per_day'])
+
+    def test_mdf_count_can_be_set_directly_and_respects_a_concurrent_cut(self):
+        token = self.mdf_token()
+        self.assertEqual(200, self.post(key_code='1').status_code)
+        form = {'action': 'set_mdf_sheets', 'sheets': '31', 'expected_sheets': '1000', 'csrf_token': token}
+        conflict = self.post(**form)
+        self.assertEqual(409, conflict.status_code)
+        self.assertEqual(999, conflict.json['mdf']['sheets'])
+
+        form['expected_sheets'] = '999'
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 9)):
+            saved = self.post(**form)
+            self.assertEqual(200, saved.status_code)
+            self.assertEqual((31, 3), (saved.json['mdf']['sheets'], saved.json['mdf']['sheets_per_day']))
+        form.update(sheets='0', expected_sheets='31')
+        saved = self.client.post('/counting_cut_36mm_wood', data=form, follow_redirects=True)
+        self.assertIn(b'Uncut 36mm MDF count set to 0.', saved.data)
+        self.assertEqual(0, tracker.MDFInventory.query.one().plain_mdf_36)
+        self.assertEqual(1, tracker.Cut36mmWoodSheet.query.count())
 
     def test_mdf_stock_guards_leave_cut_and_delivery_records_unchanged(self):
         tracker.MDFInventory.query.one().plain_mdf_36 = 0
@@ -114,9 +133,11 @@ class Cut36mmWoodTests(unittest.TestCase):
         for quantity in ('0', '-3', '1.5', '9223372036854775808'):
             self.assertEqual(400, self.post(action='add_mdf_sheets', sheets=quantity, csrf_token=token).status_code)
         self.assertEqual(400, self.post(action='add_mdf_sheets', sheets='3').status_code)
+        self.assertEqual(400, self.post(action='set_mdf_sheets', sheets='3', expected_sheets='0').status_code)
         with self.client.session_transaction() as login_session:
             login_session.clear()
         self.assertEqual(403, self.post(action='add_mdf_sheets', sheets='3', csrf_token=token).status_code)
+        self.assertEqual(403, self.post(action='set_mdf_sheets', sheets='3', expected_sheets='0', csrf_token=token).status_code)
         self.assertEqual(0, tracker.MDFInventory.query.one().plain_mdf_36)
 
     def test_remove_keys_remove_one_piece_and_never_reverse_whole_batches(self):

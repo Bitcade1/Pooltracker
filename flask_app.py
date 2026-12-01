@@ -1351,10 +1351,9 @@ def cut_36mm_mdf_plan(counts, focus):
     sheets = max(inventory.plain_mdf_36, 0) if inventory else 0
     now = london_now()
     period = (now.year, now.month)
-    deadline = CNC_GOAL_DEADLINES.get(period, date(*period, monthrange(*period)[1]))
-    deadline = min(deadline, PRODUCTION_LAST_WORKDAYS.get(period, deadline))
+    deadline = PRODUCTION_LAST_WORKDAYS.get(period, date(*period, monthrange(*period)[1]))
     holidays = {day for dates in fetch_uk_bank_holidays().values() for day in dates}
-    working_days = ceil(cnc_remaining_work_hours(now, excluded_dates=holidays) / 7.5)
+    working_days = ceil(remaining_shift_work_hours(now, excluded_dates=holidays, through=deadline) / 7.5)
     sheets_per_day = (sheets + working_days - 1) // working_days if working_days else (None if sheets else 0)
     projected = project_cut_36mm_wood_stock(counts, sheets, focus)
     return {
@@ -9440,6 +9439,7 @@ def counting_cut_36mm_wood():
 
     if request.method == 'POST':
         action = request.form.get("action", "")
+        is_mdf_update = action in ("add_mdf_sheets", "set_mdf_sheets")
         if action == "set_focus":
             requested_focus = request.form.get("focus", "default")
             if requested_focus not in ("default", "6ft"):
@@ -9456,28 +9456,39 @@ def counting_cut_36mm_wood():
                 secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
             )
             return response
-        if action == "add_mdf_sheets":
+        if is_mdf_update:
             if 'worker' not in session:
                 if not wants_json:
                     return redirect(url_for('login'))
-                return result("Sign in to add MDF sheets.", 403)
+                return result("Sign in to update MDF stock.", 403)
             csrf_token = session.get("cut_36mm_mdf_csrf")
             if not csrf_token or request.form.get("csrf_token") != csrf_token:
-                return result("Reload the dashboard before adding MDF sheets.", 400)
+                return result("Reload the dashboard before updating MDF stock.", 400)
         try:
             # Serialize stock adjustments across CNC stations in SQLite.
             db.session.execute(text("BEGIN IMMEDIATE"))
-            if action == "add_mdf_sheets":
+            if is_mdf_update:
                 raw_sheets = request.form.get("sheets", "").strip()
-                if not re.fullmatch(r"[0-9]{1,19}", raw_sheets) or int(raw_sheets) == 0:
-                    raise ValueError("Enter a positive whole number of sheets.")
+                if not re.fullmatch(r"[0-9]{1,19}", raw_sheets):
+                    raise ValueError("Enter a whole number of sheets, zero or greater.")
                 sheets = int(raw_sheets)
                 inventory = _get_or_create_mdf_inventory()
-                if inventory.plain_mdf_36 + sheets >= 2**63:
+                if action == "set_mdf_sheets":
+                    if request.form.get("expected_sheets") != str(max(inventory.plain_mdf_36, 0)):
+                        db.session.rollback()
+                        return result("Sheet stock changed. Enter the current physical count and save again.", 409)
+                    new_stock = sheets
+                    message = f"Uncut 36mm MDF count set to {sheets}."
+                else:
+                    if sheets == 0:
+                        raise ValueError("Enter a positive whole number of sheets to add.")
+                    new_stock = inventory.plain_mdf_36 + sheets
+                    message = f"Added {sheets} {'sheet' if sheets == 1 else 'sheets'} of 36mm MDF."
+                if new_stock >= 2**63:
                     raise ValueError("The sheet count is too large.")
-                inventory.plain_mdf_36 += sheets
+                inventory.plain_mdf_36 = new_stock
                 db.session.commit()
-                return result(f"Added {sheets} {'sheet' if sheets == 1 else 'sheets'} of 36mm MDF.")
+                return result(message)
 
             counts = cut_36mm_wood_counts()
             key_code = request.form.get("key_code", "")
