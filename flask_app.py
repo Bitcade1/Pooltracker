@@ -1738,6 +1738,7 @@ def cnc_monthly_cut_file_history():
 
 # Inclusive last production dates for months with a shutdown.
 PRODUCTION_LAST_WORKDAYS = {(2026, 12): date(2026, 12, 18)}
+CNC_GOAL_DEADLINES = {(2026, 12): date(2026, 12, 11)}
 
 
 def is_production_workday(day, excluded_dates=()):
@@ -1820,11 +1821,15 @@ def cnc_elapsed_workdays(current_time=None):
     return completed_weekdays + (max(elapsed_hours, 0) / 7.5)
 
 
-def remaining_shift_work_hours(current_time=None, excluded_dates=None):
+def remaining_shift_work_hours(current_time=None, excluded_dates=None, *, through=None):
     current_time = current_time or london_now()
     current_date = current_time.date()
     excluded_dates = set(excluded_dates or ())
     month_end = date(current_date.year, current_date.month, monthrange(current_date.year, current_date.month)[1])
+    if through is not None:
+        month_end = min(month_end, through)
+    if current_date > month_end:
+        return 0
     future_weekdays = count_production_workdays(
         current_date + timedelta(days=1), month_end, excluded_dates,
     )
@@ -1849,7 +1854,9 @@ def remaining_shift_work_hours(current_time=None, excluded_dates=None):
 
 
 def cnc_remaining_work_hours(current_time=None, excluded_dates=None):
-    return remaining_shift_work_hours(current_time, excluded_dates)
+    current_time = current_time or london_now()
+    deadline = CNC_GOAL_DEADLINES.get((current_time.year, current_time.month))
+    return remaining_shift_work_hours(current_time, excluded_dates, through=deadline)
 
 
 def next_bonus_goal_month(year, month):
@@ -15844,14 +15851,17 @@ def cnc_dashboard():
         current_time,
         excluded_dates=cnc_bank_holidays,
     )
-    if pacing_goal and pacing_goal.get("next_bonus"):
-        next_bonus_year = pacing_goal.get("period_year")
-        next_bonus_month = pacing_goal.get("period_month")
-        remaining_work_hours += weekdays_in_month(
-            next_bonus_year,
-            next_bonus_month,
-            excluded_dates=cnc_bank_holidays,
-        ) * 7.5
+    cnc_goal_deadline = CNC_GOAL_DEADLINES.get((today.year, today.month))
+    if cnc_goal_deadline is None and pacing_goal and pacing_goal.get("next_bonus"):
+        next_period = (pacing_goal["period_year"], pacing_goal["period_month"])
+        cnc_goal_deadline = CNC_GOAL_DEADLINES.get(next_period)
+        if cnc_goal_deadline:
+            next_workdays = count_production_workdays(
+                cnc_goal_deadline.replace(day=1), cnc_goal_deadline, cnc_bank_holidays,
+            )
+        else:
+            next_workdays = weekdays_in_month(*next_period, excluded_dates=cnc_bank_holidays)
+        remaining_work_hours += next_workdays * 7.5
     remaining_workdays = remaining_work_hours / 7.5
     if cnc_goal_target <= 0:
         required_sheets_per_day_display = "No Goal"
@@ -15859,13 +15869,16 @@ def cnc_dashboard():
     elif cnc_goal_remaining <= 0:
         required_sheets_per_day_display = "0"
         goal_pacing_note = "Goal reached"
-    elif remaining_workdays <= 0:
-        required_sheets_per_day_display = "N/A"
-        goal_pacing_note = f"{cnc_goal_remaining} left"
     else:
-        required_sheets_per_day = cnc_goal_remaining / remaining_workdays
-        required_sheets_per_day_display = f"{required_sheets_per_day:.1f}".rstrip("0").rstrip(".")
-        goal_pacing_note = f"{cnc_goal_remaining} left / {remaining_workdays:.2f} working days"
+        goal_pacing_note = f"{cnc_goal_remaining} left"
+        required_sheets_per_day_display = "N/A"
+        if remaining_workdays > 0:
+            required_sheets_per_day = cnc_goal_remaining / remaining_workdays
+            required_sheets_per_day_display = f"{required_sheets_per_day:.1f}".rstrip("0").rstrip(".")
+    if cnc_goal_deadline or (cnc_goal_remaining > 0 and remaining_workdays > 0):
+        goal_pacing_note += f" / {remaining_workdays:.2f} working days"
+    if cnc_goal_deadline:
+        goal_pacing_note += f" through {cnc_goal_deadline:%d %b}"
     mdf_inventory = _get_or_create_mdf_inventory()
     if mdf_inventory in db.session.new:
         db.session.commit()
