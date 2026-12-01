@@ -34,13 +34,14 @@
         .form-row label { display: block; margin-bottom: 8px; }
         .form-row input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; font-size: 1em; }
         .hint { color: #555; line-height: 1.5; }
-        #save-status { padding: 12px; margin: 16px 0; background: #f7f7fb; border: 1px solid #dfe3eb; border-radius: 8px; min-height: 1.5em; }
-        #save-status.error { color: #9a1c29; background: #fff0f0; border-color: #d79ca2; }
-        #save-status.success { color: #1b6b2f; }
+        #save-status, #mdf-save-status { padding: 12px; margin: 16px 0; background: #f7f7fb; border: 1px solid #dfe3eb; border-radius: 8px; min-height: 1.5em; }
+        #save-status.error, #mdf-save-status.error { color: #9a1c29; background: #fff0f0; border-color: #d79ca2; }
+        #save-status.success, #mdf-save-status.success { color: #1b6b2f; }
         .queue-panel { border-color: #b9cde9; background: #f7faff; }
         .queue-stats-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "queue stats"; gap: 18px; align-items: start; margin-top: 16px; }
         .queue-stats-layout > .queue-panel { grid-area: queue; margin-top: 0; min-width: 0; }
-        .sheet-stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1vw, 12px); }
+        .sheet-overview { grid-area: stats; min-width: 0; }
+        .sheet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1vw, 12px); }
         .sheet-stat {
             position: relative;
             isolation: isolate;
@@ -78,6 +79,17 @@
         .sheet-stat h2 { margin: 0; color: inherit; font-size: clamp(.72rem, 1.2vw, 1.15rem); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
         .sheet-stat output { max-width: 100%; font-size: clamp(2.5rem, 4.5vw, 4.5rem); line-height: .95; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 4px 10px rgba(0, 0, 0, .28); overflow-wrap: anywhere; }
         .sheet-stat span { color: #e2e8f0; font-size: clamp(.72rem, 1vw, .95rem); font-weight: 700; }
+        .mdf-panel { border-color: #b9cde9; background: #f7faff; }
+        .mdf-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+        .mdf-metrics > div { min-width: 0; padding: 10px 7px; border: 1px solid #dfe3eb; border-radius: 9px; background: #fff; text-align: center; }
+        .mdf-metrics dt { color: #475569; font-size: .85rem; font-weight: 700; }
+        .mdf-metrics dd { margin: 4px 0 0; color: #0b1c34; font-size: clamp(1.3rem, 3vw, 2.2rem); font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .mdf-rail-plan { padding-top: 12px; margin-top: 12px; border-top: 1px solid #dfe3eb; }
+        .mdf-rail-plan h3 { margin: 0 0 4px; font-size: 1rem; }
+        .mdf-rail-plan p { margin: 0; color: #334155; }
+        .mdf-rail-plan strong { color: #0b1c34; font-size: 1.2rem; }
+        .mdf-add-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; }
+        .mdf-add-form input[type="number"] { display: block; width: 8rem; box-sizing: border-box; padding: 10px; margin-top: 4px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; }
         #queue-focus-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1px solid #dfe3eb; border-radius: 10px; padding: 14px; margin: 14px 0; }
         .focus-switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; font-size: 1.1rem; }
         #queue-focus-6ft { appearance: none; position: relative; width: 50px; height: 28px; flex: 0 0 50px; margin: 0; border: 2px solid #64748b; border-radius: 999px; background: #e2e8f0; cursor: pointer; }
@@ -151,15 +163,44 @@
         <p id="save-status" role="status" aria-live="polite" hidden></p>
 
         <div class="queue-stats-layout">
-        <aside class="sheet-stats" aria-label="Completed CNC sheets">
-            {% set sheet_period_labels = {'daily': 'Today', 'weekly': 'This Week', 'monthly': 'This Month'} %}
-            {% for period in stats %}
-            <section class="sheet-stat" data-period="{{ period.key }}" aria-labelledby="stats-{{ period.key }}-heading">
-                <h2 id="stats-{{ period.key }}-heading">{{ sheet_period_labels[period.key] }}</h2>
-                <output id="stats-{{ period.key }}-sheets">{{ period.sheets }}</output>
-                <span>Sheets cut</span>
+        <aside class="sheet-overview">
+            <section class="sheet-stats" aria-label="Completed CNC sheets">
+                {% set sheet_period_labels = {'daily': 'Today', 'weekly': 'This Week', 'monthly': 'This Month'} %}
+                {% for period in stats %}
+                <section class="sheet-stat" data-period="{{ period.key }}" aria-labelledby="stats-{{ period.key }}-heading">
+                    <h2 id="stats-{{ period.key }}-heading">{{ sheet_period_labels[period.key] }}</h2>
+                    <output id="stats-{{ period.key }}-sheets">{{ period.sheets }}</output>
+                    <span>Sheets cut</span>
+                </section>
+                {% endfor %}
             </section>
-            {% endfor %}
+            <section class="panel mdf-panel" aria-labelledby="mdf-plan-heading">
+                <h2 id="mdf-plan-heading">36mm MDF Stock Plan</h2>
+                <dl class="mdf-metrics">
+                    <div><dt>Uncut sheets</dt><dd data-mdf-field="sheets">{{ mdf.sheets }}</dd></div>
+                    <div><dt>Working days left</dt><dd data-mdf-field="working_days">{{ mdf.working_days }}</dd></div>
+                    <div><dt>Sheets to cut per day</dt><dd data-mdf-field="sheets_per_day">{{ mdf.sheets_per_day if mdf.sheets_per_day is not none else 'N/A' }}</dd></div>
+                </dl>
+                <p class="hint">Cutting deadline <time id="mdf-deadline" datetime="{{ mdf.deadline }}">{{ mdf.deadline_label }}</time></p>
+                <div class="mdf-rail-plan">
+                    <h3>Top rail sets after cutting all stock</h3>
+                    <p><strong data-mdf-field="total_rails">{{ mdf.total_rails }}</strong> total (<span data-mdf-field="rails_6ft">{{ mdf.rails_6ft }}</span> 6ft, <span data-mdf-field="rails_7ft">{{ mdf.rails_7ft }}</span> 7ft)</p>
+                    <p class="hint">Includes pieces already in stock and follows the current cut queue.</p>
+                </div>
+                {% if mdf_csrf_token %}
+                <form class="mdf-add-form stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
+                    <input type="hidden" name="action" value="add_mdf_sheets">
+                    <input type="hidden" name="csrf_token" value="{{ mdf_csrf_token }}">
+                    <label for="mdf-sheets-input">Sheets received
+                        <input id="mdf-sheets-input" name="sheets" type="number" min="1" step="1" inputmode="numeric" required>
+                    </label>
+                    <button id="mdf-add-button" type="submit">Add sheets</button>
+                </form>
+                <p id="mdf-save-status" role="status" hidden></p>
+                {% else %}
+                <p><a href="{{ url_for('login') }}">Sign in to add sheets</a></p>
+                {% endif %}
+            </section>
         </aside>
         <section class="panel queue-panel" aria-label="Upcoming CNC cuts">
             <form id="queue-focus-form" class="stock-form" method="POST" action="{{ url_for('counting_cut_36mm_wood') }}">
@@ -287,6 +328,8 @@
         const statusElement = document.getElementById('save-status');
         const queueStatus = document.getElementById('queue-save-status');
         const nextButton = document.getElementById('queue-log-next');
+        const mdfAddButton = document.getElementById('mdf-add-button');
+        const mdfStatus = document.getElementById('mdf-save-status');
         let requestQueue = Promise.resolve();
         let pendingRequests = 0;
         let pageUpdateAvailable = false;
@@ -295,16 +338,16 @@
         function reloadUpdatedPageWhenIdle() {
             if (!pageUpdateAvailable || pendingRequests || document.hidden) return;
             if (document.activeElement.closest('input:not([type="checkbox"]), select, textarea, [contenteditable]:not([contenteditable="false"])')) return;
-            if ([...document.querySelectorAll('.form-row input[type="number"]')].some(input =>
+            if ([...document.querySelectorAll('.form-row input[type="number"], #mdf-sheets-input')].some(input =>
                 input.value !== '' && savedManualEntries.get(input.form) !== new URLSearchParams(new FormData(input.form)).toString()
             )) return;
             window.location.reload();
         }
 
-        function showStatus(message, kind = '') {
-            statusElement.hidden = false;
-            statusElement.textContent = message;
-            statusElement.className = kind;
+        function showStatus(message, kind = '', element = statusElement) {
+            element.hidden = false;
+            element.textContent = message;
+            element.className = kind;
         }
 
         function showQueueStatus(message, kind = '') {
@@ -343,6 +386,14 @@
             }
             if (updateQueue) renderQueue(data.cnc_queue);
             renderStats(data.stats);
+            if (data.mdf) {
+                document.querySelectorAll('[data-mdf-field]').forEach(element => {
+                    element.textContent = data.mdf[element.dataset.mdfField] ?? 'N/A';
+                });
+                const deadline = document.getElementById('mdf-deadline');
+                deadline.dateTime = data.mdf.deadline;
+                deadline.textContent = data.mdf.deadline_label;
+            }
             const logBody = document.getElementById('wood-log-body');
             logBody.replaceChildren();
             data.log.forEach(entry => {
@@ -390,9 +441,15 @@
         }
 
         function queueRequest(body = null) {
+            const isMdfAddition = body?.get('action') === 'add_mdf_sheets';
+            const feedback = isMdfAddition ? mdfStatus : statusElement;
+            if (isMdfAddition) {
+                if (mdfAddButton.disabled) return;
+                mdfAddButton.disabled = true;
+            }
             pendingRequests += 1;
             if (body) {
-                showStatus('Saving...');
+                showStatus('Saving...', '', feedback);
                 nextButton.disabled = true;
             }
             requestQueue = requestQueue.then(async () => {
@@ -418,25 +475,27 @@
                     const savedCut = response.ok && data.success && isCut;
                     if (data.counts) renderStock(data, !savedCut);
                     if (!response.ok || !data.success) {
-                        showStatus(data.message || 'Unable to save the count.', 'error');
-                        showQueueStatus(data.message || 'Unable to save the count.', 'error');
+                        showStatus(data.message || 'Unable to save the count.', 'error', feedback);
+                        if (!isMdfAddition) showQueueStatus(data.message || 'Unable to save the count.', 'error');
                     } else if (body) {
                         if (['adjust', 'set'].includes(body.get('action'))) {
                             const form = document.getElementById(body.get('action') + '-amount').form;
                             savedManualEntries.set(form, body.toString());
                         }
-                        showStatus(data.message, 'success');
+                        if (isMdfAddition) mdfAddButton.form.reset();
+                        showStatus(data.message, 'success', feedback);
                         if (savedCut) await confirmCut(cutKey, data);
-                        else showQueueStatus(data.message, 'success');
+                        else if (!isMdfAddition) showQueueStatus(data.message, 'success');
                     }
                 } catch (error) {
                     const message = body ? 'Could not confirm the save. Refresh the counts before repeating the action.' : 'Could not refresh counts. Check your connection.';
-                    showStatus(message, 'error');
-                    showQueueStatus(message, 'error');
+                    showStatus(message, 'error', feedback);
+                    if (!isMdfAddition) showQueueStatus(message, 'error');
                 } finally {
                     pendingRequests -= 1;
                     nextButton.textContent = 'Log Next Cut';
                     if (!pendingRequests) nextButton.disabled = false;
+                    if (isMdfAddition) mdfAddButton.disabled = false;
                     reloadUpdatedPageWhenIdle();
                 }
             });

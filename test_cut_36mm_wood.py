@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import patch
 
 from flask import Flask
@@ -29,6 +29,11 @@ class Cut36mmWoodTests(unittest.TestCase):
         self.context = self.app.app_context()
         self.context.push()
         tracker.db.create_all()
+        tracker.db.session.add(tracker.MDFInventory(plain_mdf=0, black_mdf=0, plain_mdf_36=1000))
+        tracker.db.session.commit()
+        holidays = patch.object(tracker, 'fetch_uk_bank_holidays', return_value={})
+        holidays.start()
+        self.addCleanup(holidays.stop)
         self.client = self.app.test_client()
         with self.client.session_transaction() as login_session:
             login_session['worker'] = 'CNC Operator'
@@ -43,6 +48,11 @@ class Cut36mmWoodTests(unittest.TestCase):
             '/counting_cut_36mm_wood', data=data,
             headers={'Accept': 'application/json'},
         )
+
+    def mdf_token(self):
+        self.assertEqual(200, self.client.get('/counting_cut_36mm_wood').status_code)
+        with self.client.session_transaction() as login_session:
+            return login_session['cut_36mm_mdf_csrf']
 
     def test_each_cnc_file_adds_its_confirmed_yield(self):
         expected = {'6_long': 0, '6_short': 0, '7_long': 0, '7_short': 0}
@@ -59,7 +69,55 @@ class Cut36mmWoodTests(unittest.TestCase):
                 self.assertEqual(200, response.status_code)
                 self.assertEqual(expected, response.json['counts'])
                 self.assertEqual(sheet_count, response.json['stats'][0]['sheets'])
+                self.assertEqual(1000 - sheet_count, response.json['mdf']['sheets'])
         self.assertEqual(6, len(response.json['log']))
+
+    def test_mdf_delivery_pace_and_projection_update_with_cuts(self):
+        tracker.MDFInventory.query.one().plain_mdf_36 = 0
+        tracker.db.session.commit()
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 1, 9)):
+            token = self.mdf_token()
+            added = self.post(action='add_mdf_sheets', sheets='10', csrf_token=token)
+            self.assertEqual(200, added.status_code)
+            plan = added.json['mdf']
+            self.assertEqual((10, 9, 2, '2026-12-11'), (
+                plan['sheets'], plan['working_days'], plan['sheets_per_day'], plan['deadline'],
+            ))
+            self.assertEqual(0, tracker.Cut36mmWoodSheet.query.count())
+            next_key = added.json['cnc_queue']['cuts'][0]['key_code']
+            cut = self.post(key_code=next_key)
+            self.assertEqual((9, 1), (cut.json['mdf']['sheets'], cut.json['mdf']['sheets_per_day']))
+            self.assertEqual(plan['total_rails'], cut.json['mdf']['total_rails'])
+            self.post(action='adjust', part_key='6_long', amount='10')
+            self.assertEqual(9, tracker.MDFInventory.query.one().plain_mdf_36)
+            self.assertEqual(1, tracker.Cut36mmWoodSheet.query.count())
+            inventory_page = self.client.get('/admin/mdf_inventory')
+            self.assertIn(b'36mm Plain MDF: 9', inventory_page.data)
+
+    def test_mdf_plan_stops_at_the_deadline_and_excludes_holidays(self):
+        with patch.object(tracker, 'fetch_uk_bank_holidays', return_value={12: [date(2026, 12, 10)]}), \
+                patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 9, 9)):
+            result = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
+            self.assertEqual(2, result.json['mdf']['working_days'])
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 11, 17)):
+            result = self.client.get('/counting_cut_36mm_wood', headers={'Accept': 'application/json'})
+            self.assertEqual(0, result.json['mdf']['working_days'])
+            self.assertIsNone(result.json['mdf']['sheets_per_day'])
+
+    def test_mdf_stock_guards_leave_cut_and_delivery_records_unchanged(self):
+        tracker.MDFInventory.query.one().plain_mdf_36 = 0
+        tracker.db.session.commit()
+        token = self.mdf_token()
+        self.assertEqual(400, self.post(key_code='1').status_code)
+        self.assertEqual(0, tracker.Cut36mmWoodSheet.query.count())
+        self.assertEqual({'6_long': 0, '6_short': 0, '7_long': 0, '7_short': 0}, tracker.cut_36mm_wood_counts())
+        for quantity in ('0', '-3', '1.5', '9223372036854775808'):
+            self.assertEqual(400, self.post(action='add_mdf_sheets', sheets=quantity, csrf_token=token).status_code)
+        self.assertEqual(400, self.post(action='add_mdf_sheets', sheets='3').status_code)
+        with self.client.session_transaction() as login_session:
+            login_session.clear()
+        self.assertEqual(403, self.post(action='add_mdf_sheets', sheets='3', csrf_token=token).status_code)
+        self.assertEqual(0, tracker.MDFInventory.query.one().plain_mdf_36)
 
     def test_remove_keys_remove_one_piece_and_never_reverse_whole_batches(self):
         for key in '1234':
@@ -519,6 +577,19 @@ class Cut36mmWoodQueueTests(unittest.TestCase):
                 self.assertLess(abs(summary['percent_6ft'] - 25), 1)
                 self.assertLessEqual(abs(counts['6_long'] - counts['6_short']), 16)
                 self.assertLessEqual(abs(counts['7_long'] - counts['7_short']), 16)
+
+    def test_all_sheet_projection_matches_following_the_queue_in_both_modes(self):
+        for stock in (self.counts(), self.counts(127, 13, 20, 33), self.counts(62, 187, 315, 701)):
+            for focus in ('default', '6ft'):
+                counts = stock.copy()
+                for sheets in range(101):
+                    if sheets in (0, 1, 5, 11, 31, 100):
+                        with self.subTest(stock=stock, focus=focus, sheets=sheets):
+                            self.assertEqual(tracker.cut_36mm_wood_stock_summary(counts),
+                                             tracker.project_cut_36mm_wood_stock(stock, sheets, focus))
+                    next_cut = tracker.build_cut_36mm_wood_queue(counts, focus)['cuts'][0]
+                    for part, amount in tracker.CUT_36MM_WOOD_FILES[next_cut['key_code']]['yields'].items():
+                        counts[part] += amount
 
 
 if __name__ == '__main__':

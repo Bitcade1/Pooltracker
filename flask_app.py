@@ -17,7 +17,7 @@ import html as html_lib
 import hashlib
 import zipfile
 from xml.etree import ElementTree
-from math import ceil, floor
+from math import ceil, floor, gcd
 from io import StringIO, BytesIO
 from invoice_sheet_sync import InvoiceSyncError, fetch_invoice_source, source_order_identity, source_order_date
 from invoice_email import register_invoice_email, session_secret as invoice_email_session_secret
@@ -822,6 +822,7 @@ CUT_36MM_WOOD_FILES = {
     "3": {"label": "7ft Long", "yields": {"7_long": 8, "7_short": 2}},
     "4": {"label": "7ft Short", "yields": {"7_short": 16}},
 }
+CUT_36MM_WOOD_FILE_KEYS = {"6_long": "1", "6_short": "2", "7_long": "3", "7_short": "4"}
 CUT_36MM_WOOD_REMOVE_KEYS = dict(zip("7890", CUT_36MM_WOOD_PARTS))
 CUT_36MM_WOOD_QUEUE_LENGTH = 5
 LAMINATE_COLOR_KEY_TO_LABEL = {
@@ -1253,8 +1254,7 @@ def build_cut_36mm_wood_queue(counts, focus="default"):
         long_count = projected[f"{size}_long"]
         short_count = projected[f"{size}_short"]
         length = "long" if long_count <= short_count else "short"
-        key_code = {("6", "long"): "1", ("6", "short"): "2",
-                    ("7", "long"): "3", ("7", "short"): "4"}[(size, length)]
+        key_code = CUT_36MM_WOOD_FILE_KEYS[f"{size}_{length}"]
         cnc_file = CUT_36MM_WOOD_FILES[key_code]
         size_reason = "6ft focus is on" if focus == "6ft" else (
             "7ft priority; stock is at the target balance"
@@ -1288,6 +1288,80 @@ def build_cut_36mm_wood_queue(counts, focus="default"):
         "cuts": queue,
         "current": current_stock,
         "projected": cut_36mm_wood_stock_summary(projected),
+    }
+
+
+def project_cut_36mm_wood_size(counts, size, sheets):
+    """Calculate the queue's long/short balance after this size's sheets are cut."""
+    long_key, short_key = f"{size}_long", f"{size}_short"
+    long_yields = CUT_36MM_WOOD_FILES[CUT_36MM_WOOD_FILE_KEYS[long_key]]["yields"]
+    long_yield, mixed_short_yield = long_yields[long_key], long_yields[short_key]
+    short_yield = CUT_36MM_WOOD_FILES[CUT_36MM_WOOD_FILE_KEYS[short_key]]["yields"][short_key]
+    long_count, short_count = max(counts[long_key], 0), max(counts[short_key], 0)
+    mixed_gain = long_yield - mixed_short_yield
+
+    # The first run closes any large imbalance. The remaining file choices repeat.
+    if long_count > short_count:
+        short_cuts = min(sheets, (long_count - short_count + short_yield - 1) // short_yield)
+        short_count += short_cuts * short_yield
+        sheets -= short_cuts
+    else:
+        long_cuts = min(sheets, (short_count - long_count) // mixed_gain + 1)
+        long_count += long_cuts * long_yield
+        short_count += long_cuts * mixed_short_yield
+        sheets -= long_cuts
+
+    divisor = gcd(mixed_gain, short_yield)
+    cycle_long_cuts, cycle_short_cuts = short_yield // divisor, mixed_gain // divisor
+    cycles, leftover = divmod(sheets, cycle_long_cuts + cycle_short_cuts)
+    long_count += cycles * cycle_long_cuts * long_yield
+    short_count += cycles * (cycle_long_cuts * mixed_short_yield + cycle_short_cuts * short_yield)
+    for _ in range(leftover):
+        if long_count <= short_count:
+            long_count += long_yield
+            short_count += mixed_short_yield
+        else:
+            short_count += short_yield
+    return long_count, short_count
+
+
+def project_cut_36mm_wood_stock(counts, sheets, focus):
+    six_foot_sheets = sheets
+    if focus != "6ft":
+        # The queue compares 3 x 6ft coverage with 7ft coverage, choosing 7ft on ties.
+        # Each size's coverage increases with every cut, so search for where they cross.
+        lower, upper = 0, sheets
+        while lower < upper:
+            candidate = (lower + upper + 1) // 2
+            six_foot_priority = 3 * min(project_cut_36mm_wood_size(counts, "6", candidate - 1))
+            seven_foot_priority = min(project_cut_36mm_wood_size(counts, "7", sheets - candidate))
+            if six_foot_priority < seven_foot_priority:
+                lower = candidate
+            else:
+                upper = candidate - 1
+        six_foot_sheets = lower
+
+    long_6, short_6 = project_cut_36mm_wood_size(counts, "6", six_foot_sheets)
+    long_7, short_7 = project_cut_36mm_wood_size(counts, "7", sheets - six_foot_sheets)
+    return cut_36mm_wood_stock_summary({"6_long": long_6, "6_short": short_6, "7_long": long_7, "7_short": short_7})
+
+
+def cut_36mm_mdf_plan(counts, focus):
+    inventory = MDFInventory.query.first()
+    sheets = max(inventory.plain_mdf_36, 0) if inventory else 0
+    now = london_now()
+    period = (now.year, now.month)
+    deadline = CNC_GOAL_DEADLINES.get(period, date(*period, monthrange(*period)[1]))
+    deadline = min(deadline, PRODUCTION_LAST_WORKDAYS.get(period, deadline))
+    holidays = {day for dates in fetch_uk_bank_holidays().values() for day in dates}
+    working_days = ceil(cnc_remaining_work_hours(now, excluded_dates=holidays) / 7.5)
+    sheets_per_day = (sheets + working_days - 1) // working_days if working_days else (None if sheets else 0)
+    projected = project_cut_36mm_wood_stock(counts, sheets, focus)
+    return {
+        "sheets": sheets, "working_days": working_days, "sheets_per_day": sheets_per_day,
+        "deadline": deadline.isoformat(), "deadline_label": deadline.strftime("%d %B"),
+        "rails_6ft": projected["sets_6ft"], "rails_7ft": projected["sets_7ft"],
+        "total_rails": projected["sets_6ft"] + projected["sets_7ft"],
     }
 
 
@@ -6517,12 +6591,15 @@ def manage_mdf_inventory():
         flash("Please log in first.", "error")
         return redirect(url_for('login'))
 
+    if request.method == 'POST':
+        db.session.execute(text("BEGIN IMMEDIATE"))
     # Retrieve the inventory record or create one if it doesn't exist.
     inventory = MDFInventory.query.first()
     if not inventory:
         inventory = MDFInventory(plain_mdf=0, black_mdf=0, plain_mdf_36=0)
         db.session.add(inventory)
-        db.session.commit()
+        if request.method == 'GET':
+            db.session.commit()
 
     if request.method == 'POST':
         try:
@@ -6535,6 +6612,7 @@ def manage_mdf_inventory():
             db.session.commit()
             flash("MDF inventory updated successfully!", "success")
         except ValueError:
+            db.session.rollback()
             flash("Please enter valid numbers for MDF quantities.", "error")
 
     return render_template('manage_mdf_inventory.html', inventory=inventory)
@@ -9343,21 +9421,26 @@ def counting_cut_36mm_wood():
     if focus not in ("default", "6ft"):
         focus = "default"
 
+    def dashboard_state():
+        counts = cut_36mm_wood_counts()
+        return {
+            "counts": counts, "cnc_queue": build_cut_36mm_wood_queue(counts, focus),
+            "stats": cut_36mm_wood_stats(), "mdf": cut_36mm_mdf_plan(counts, focus),
+            "page_revision": cut_36mm_wood_page_revision(),
+        }
+
     def result(message, status=200):
         if wants_json:
-            counts = cut_36mm_wood_counts()
             return jsonify(
                 success=status == 200, message=message,
-                counts=counts, log=cut_36mm_wood_log(),
-                cnc_queue=build_cut_36mm_wood_queue(counts, focus),
-                stats=cut_36mm_wood_stats(),
-                page_revision=cut_36mm_wood_page_revision(),
+                log=cut_36mm_wood_log(), **dashboard_state(),
             ), status
         flash(message, "success" if status == 200 else "error")
         return redirect(url_for('counting_cut_36mm_wood'))
 
     if request.method == 'POST':
-        if request.form.get("action") == "set_focus":
+        action = request.form.get("action", "")
+        if action == "set_focus":
             requested_focus = request.form.get("focus", "default")
             if requested_focus not in ("default", "6ft"):
                 return result("Please select a valid queue focus.", 400)
@@ -9373,13 +9456,36 @@ def counting_cut_36mm_wood():
                 secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
             )
             return response
+        if action == "add_mdf_sheets":
+            if 'worker' not in session:
+                if not wants_json:
+                    return redirect(url_for('login'))
+                return result("Sign in to add MDF sheets.", 403)
+            csrf_token = session.get("cut_36mm_mdf_csrf")
+            if not csrf_token or request.form.get("csrf_token") != csrf_token:
+                return result("Reload the dashboard before adding MDF sheets.", 400)
         try:
             # Serialize stock adjustments across CNC stations in SQLite.
             db.session.execute(text("BEGIN IMMEDIATE"))
+            if action == "add_mdf_sheets":
+                raw_sheets = request.form.get("sheets", "").strip()
+                if not re.fullmatch(r"[0-9]{1,19}", raw_sheets) or int(raw_sheets) == 0:
+                    raise ValueError("Enter a positive whole number of sheets.")
+                sheets = int(raw_sheets)
+                inventory = _get_or_create_mdf_inventory()
+                if inventory.plain_mdf_36 + sheets >= 2**63:
+                    raise ValueError("The sheet count is too large.")
+                inventory.plain_mdf_36 += sheets
+                db.session.commit()
+                return result(f"Added {sheets} {'sheet' if sheets == 1 else 'sheets'} of 36mm MDF.")
+
             counts = cut_36mm_wood_counts()
             key_code = request.form.get("key_code", "")
-            action = request.form.get("action", "")
             if key_code in CUT_36MM_WOOD_FILES:
+                inventory = _get_or_create_mdf_inventory()
+                if inventory.plain_mdf_36 <= 0:
+                    raise ValueError("Add 36mm MDF sheets before logging another cut.")
+                inventory.plain_mdf_36 -= 1
                 cnc_file = CUT_36MM_WOOD_FILES[key_code]
                 changes = cnc_file["yields"]
                 message = f"{cnc_file['label']} file cut: " + ", ".join(
@@ -9430,12 +9536,8 @@ def counting_cut_36mm_wood():
             return result("Stock is busy. Refresh the counts before trying again.", 503)
 
     if wants_json:
-        counts = cut_36mm_wood_counts()
         response = jsonify(
-            success=True, counts=counts, log=cut_36mm_wood_log(),
-            cnc_queue=build_cut_36mm_wood_queue(counts, focus),
-            stats=cut_36mm_wood_stats(),
-            page_revision=cut_36mm_wood_page_revision(),
+            success=True, log=cut_36mm_wood_log(), **dashboard_state(),
         )
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -9444,14 +9546,12 @@ def counting_cut_36mm_wood():
     db.session.execute(text("BEGIN IMMEDIATE"))
     seed_cut_36mm_wood_parts()
     db.session.commit()
-    counts = cut_36mm_wood_counts()
+    mdf_csrf_token = session.setdefault("cut_36mm_mdf_csrf", uuid.uuid4().hex) if 'worker' in session else None
     return render_template(
-        'counting_cut_36mm_wood.html', counts=counts,
+        'counting_cut_36mm_wood.html',
         parts=CUT_36MM_WOOD_PARTS, cnc_files=CUT_36MM_WOOD_FILES,
         remove_keys=CUT_36MM_WOOD_REMOVE_KEYS, wood_log=cut_36mm_wood_log(),
-        cnc_queue=build_cut_36mm_wood_queue(counts, focus),
-        stats=cut_36mm_wood_stats(),
-        page_revision=cut_36mm_wood_page_revision(),
+        mdf_csrf_token=mdf_csrf_token, **dashboard_state(),
     )
 
 
@@ -9461,12 +9561,15 @@ def counting_wood():
         flash("Please log in first.", "error")
         return redirect(url_for('login'))
 
+    if request.method == 'POST':
+        db.session.execute(text("BEGIN IMMEDIATE"))
     # Ensure MDF inventory record exists.
     inventory = MDFInventory.query.first()
     if not inventory:
         inventory = MDFInventory(plain_mdf=0, black_mdf=0, plain_mdf_36=0)
         db.session.add(inventory)
-        db.session.commit()
+        if request.method == 'GET':
+            db.session.commit()
 
     # Get DST info for the UK
     def is_dst_active():
@@ -16419,8 +16522,10 @@ def api_cnc_complete_queue_item():
     except (TypeError, ValueError):
         return jsonify({"success": False, "error": "Invalid queue item."}), 400
 
+    db.session.execute(text("BEGIN IMMEDIATE"))
     item = CncQueueItem.query.get(item_id)
     if not item or item.status != CNC_STATUS_QUEUED:
+        db.session.rollback()
         return jsonify({"success": False, "error": "Queue item not found."}), 404
 
     machine_number = item.machine_number
@@ -16463,19 +16568,23 @@ def api_cnc_undo_complete_queue_item():
     except (TypeError, ValueError):
         return jsonify({"success": False, "error": "Invalid queue item."}), 400
 
+    db.session.execute(text("BEGIN IMMEDIATE"))
     item = CncQueueItem.query.options(joinedload(CncQueueItem.job)).get(item_id)
     if not item or item.status != CNC_STATUS_COMPLETED:
+        db.session.rollback()
         return jsonify({"success": False, "error": "Completed queue item not found."}), 404
 
     machine_number = item.machine_number
     try:
         wood_change = _load_cnc_completion_wood_change(item)
     except ValueError as error:
+        db.session.rollback()
         return jsonify({"success": False, "error": str(error)}), 409
 
     wood_warning = wood_change is None
     if wood_warning:
         if not _payload_bool(data.get("allow_without_wood_reversal")):
+            db.session.rollback()
             return jsonify({
                 "success": False,
                 "error": (
