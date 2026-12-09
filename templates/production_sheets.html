@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Production Sheets{% if period_label %} - {{ period_label }}{% endif %}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #edf1f6; color: #1d2b3e; font: 15px/1.5 Arial, sans-serif; }
+        .controls, .sheet { width: min(820px, calc(100% - 32px)); margin: 20px auto; }
+        .controls { padding: 18px 24px; background: #fff; border-radius: 10px; }
+        .controls nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 15px; }
+        a { color: #225293; }
+        .controls form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+        label { display: grid; gap: 4px; min-width: 0; max-width: 100%; font-weight: bold; }
+        select, button { min-height: 42px; font: inherit; border: 1px solid #a7b6cb; border-radius: 6px; padding: 7px 12px; }
+        select { width: 100%; background: #fff; color: #1d2b3e; }
+        button { cursor: pointer; background: #f4f7fc; color: #203957; }
+        button.primary { background: #254f91; border-color: #254f91; color: #fff; font-weight: bold; }
+        button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+        :focus-visible { outline: 3px solid #397cdd; outline-offset: 2px; }
+        .sync-status { color: #4b5e78; margin: 12px 0 0; font-size: 13px; }
+        .warning, .notice { color: #77440e; }
+        .notice { margin: 12px 0 0; }
+        .sheet { padding: 28px 36px; background: #fff; box-shadow: 0 2px 14px #132f5612; }
+        .sheet-header { border-bottom: 2px solid #203957; padding-bottom: 9px; margin-bottom: 16px; }
+        h1, h2, h3, p { margin: 0; }
+        h1 { font-size: 26px; }
+        .sheet-header p { color: #4b5e78; }
+        .delivery + .delivery { margin-top: 20px; padding-top: 16px; border-top: 1px solid #a9b5c6; }
+        h2 { font-size: 20px; }
+        .delivery-date { color: #4b5e78; font-size: 13px; overflow-wrap: anywhere; }
+        h3 { font-size: 16px; margin-top: 9px; }
+        .counts { list-style: none; margin: 2px 0 0; padding: 0; }
+        .count, .model-total { display: flex; justify-content: space-between; gap: 12px; max-width: 360px; }
+        .model-total { font-weight: bold; }
+        .delivery-total { font-size: 16px; font-weight: bold; margin-top: 9px; }
+        .delivery .warning { margin-top: 5px; font-size: 13px; overflow-wrap: anywhere; }
+        @media screen and (max-width: 520px) {
+            .controls, .sheet { padding: 18px; }
+            .controls label { width: 100%; }
+        }
+        @page { size: A4; margin: 14mm 16mm; }
+        @media print {
+            body { background: #fff; color: #111; font-size: 11pt; }
+            .controls { display: none; }
+            .sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
+            .sheet + .sheet { break-before: page; }
+            .delivery { break-inside: avoid; }
+            .sheet-header { break-after: avoid; }
+        }
+    </style>
+</head>
+<body>
+    {% macro delivery_heading(delivery) %}
+        <header>
+            <h2>{{ delivery.ready_label }}</h2>
+            <p class="delivery-date">Delivery {{ delivery.date.strftime('%a %d %b %Y') }}{% if delivery.order_id %} &middot; {{ delivery.order_id }}{% endif %}</p>
+        </header>
+    {% endmacro %}
+    {% macro delivery_warnings(delivery) %}
+        {% if delivery.unknown %}
+        <p class="warning">Unrecognised SKUs excluded from totals &middot; {{ delivery.unknown|join(', ') }}</p>
+        {% endif %}
+        {% if delivery.sheet_total != delivery.expected_quantity %}
+        <p class="warning">The sheet heading says {{ delivery.expected_quantity }} tables. Its item rows add up to {{ delivery.sheet_total }}.</p>
+        {% endif %}
+    {% endmacro %}
+    {% if not download %}
+    <header class="controls">
+        <nav aria-label="Tracker links">
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('invoice_generator', _anchor='sync-status') }}">Google Sheets sync</a>
+        </nav>
+        {% if months %}
+        <form method="get" action="{{ url_for('production_sheets') }}">
+            <label for="production-period">Deliveries to include
+                <select id="production-period" name="period">
+                    {% for month, group in months.items() %}
+                    <optgroup label="{{ group.label }}">
+                        <option value="{{ month }}" {% if period == month %}selected{% endif %}>All {{ group.label }} deliveries</option>
+                        {% for delivery in group.deliveries %}
+                        <option value="{{ delivery.key }}" {% if period == delivery.key %}selected{% endif %}>{{ delivery.date.strftime('%a %d %b %Y') }}{% if delivery.order_id %} &middot; {{ delivery.order_id }}{% endif %}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endfor %}
+                </select>
+            </label>
+            <button type="submit">View</button>
+            <button type="submit" class="primary" formaction="{{ url_for('download_production_sheets') }}">Download PDF</button>
+            <button type="submit" name="print" value="1">Print / Save PDF</button>
+        </form>
+        {% endif %}
+        <p class="sync-status">{{ source.source_title }} &middot;
+            {% if sync_state.last_success_at %}Synced {{ sync_state.last_success_at|london_time('%d/%m/%Y %H:%M') }} UK time
+            {% else %}Using imported orders from {{ source.imported_on }}{% endif %}
+        </p>
+        {% if sync_state.last_error %}
+        <p class="notice" role="status">Google Sheets sync failed. The sheets below use the last available orders.</p>
+        {% elif sync_stale %}
+        <p class="notice" role="status">The Google Sheet has not synced in the last 15 minutes.</p>
+        {% endif %}
+        {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    </header>
+    {% endif %}
+    <main>
+        <section class="sheet production-sheet" aria-labelledby="production-heading">
+            <header class="sheet-header">
+                <h1 id="production-heading">Production Sheets</h1>
+                {% if period_label %}<p>{{ period_label }}</p>{% endif %}
+            </header>
+            {% for delivery in deliveries %}
+            <article class="delivery">
+                {{ delivery_heading(delivery) }}
+                {% for model in delivery.models %}
+                <h3>{{ model.name }}</h3>
+                {% if model.rows %}
+                <ul class="counts">
+                    {% for (size, colour), quantity in model.rows %}
+                    <li class="count"><span>{{ size }} {{ colour }}</span><strong>{{ quantity }}</strong></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                <p class="model-total"><span>Total {{ model.short_name }}</span><strong>{{ model.total }}</strong></p>
+                {% endfor %}
+                <p class="delivery-total">Total &ndash; {{ delivery.total }} table{% if delivery.total != 1 %}s{% endif %}</p>
+                {{ delivery_warnings(delivery) }}
+            </article>
+            {% else %}
+            <p>No dated deliveries are available in the synced sheet.</p>
+            {% endfor %}
+        </section>
+        {% if deliveries %}
+        <section class="sheet cushion-sheet" aria-labelledby="cushion-heading">
+            <header class="sheet-header">
+                <h1 id="cushion-heading">Cushions</h1>
+                <p>{{ period_label }}</p>
+            </header>
+            {% for delivery in deliveries %}
+            <article class="delivery">
+                {{ delivery_heading(delivery) }}
+                {% if delivery.cushions %}
+                <ul class="counts">
+                    {% for size, quantity in delivery.cushions %}
+                    <li class="count"><span>{{ size }}</span><strong>{{ quantity }}</strong></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                <p class="delivery-total">Total &ndash; {{ delivery.total }} cushion set{% if delivery.total != 1 %}s{% endif %}</p>
+                {{ delivery_warnings(delivery) }}
+            </article>
+            {% endfor %}
+        </section>
+        {% endif %}
+    </main>
+    {% if not download and deliveries and request.args.get('print') == '1' %}
+    <script>
+        window.addEventListener('load', () => {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('print');
+            window.history.replaceState(null, '', url);
+            window.print();
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

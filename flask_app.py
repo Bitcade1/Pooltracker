@@ -20,7 +20,8 @@ from xml.etree import ElementTree
 from math import ceil, floor, gcd
 from io import StringIO, BytesIO
 from invoice_sheet_sync import InvoiceSyncError, fetch_invoice_source, source_order_identity, source_order_date
-from invoice_email import register_invoice_email, session_secret as invoice_email_session_secret
+from invoice_email import InvoiceEmailError, load_config as load_invoice_email_config, register_invoice_email, render_pdf
+from invoice_email import session_secret as invoice_email_session_secret
 from packaging_planner import (
     ITEM_TYPE_LABELS,
     SUPPORTED_EXTENSIONS,
@@ -4445,14 +4446,17 @@ def ensure_invoice_build_tables():
 
 def invoice_body_rows(invoice):
     """Only catalogue table SKUs create bodies; extras and services do not."""
+    return order_table_rows({line['sku']: line.get('quantity') for line in invoice_lines_with_special_orders(invoice)})
+
+
+def order_table_rows(quantities):
     colours = {'BLA': 'Black', 'ROAK': 'Rustic Oak', 'GOAK': 'Grey Oak',
                'RBLACK': 'Rustic Black', 'STONE': 'Stone'}
     rows, unknown = {}, []
-    for line in invoice_lines_with_special_orders(invoice):
-        quantity = int(line.get('quantity') or 0)
+    for sku, quantity in quantities.items():
+        quantity = int(quantity or 0)
         if quantity <= 0:
             continue
-        sku = line['sku']
         match = re.fullmatch(r'BIL/(LEAG|CHAM)/(6FT|7FT)/(BLA|ROAK|GOAK|RBLACK|STONE)(?:/SPEC)?', sku.upper())
         if not match:
             unknown.append(sku)
@@ -4462,6 +4466,27 @@ def invoice_body_rows(invoice):
             size=match[2], colour=colours[match[3]], quantity=quantity,
         )
     return rows, unknown
+
+
+def production_delivery(order, source):
+    delivery = date.fromisoformat(source_order_date(order, source)[0])
+    ready = delivery - timedelta(days=1)
+    suffix = 'th' if 11 <= ready.day <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(ready.day % 10, 'th')
+    rows, unknown = order_table_rows(order['quantities'])
+    models = {'Signature League': defaultdict(int), 'Signature Champion': defaultdict(int)}
+    cushions = defaultdict(int)
+    for row in rows.values():
+        models[row['model_name']][(row['size'], row['colour'])] += row['quantity']
+        cushions[row['size']] += row['quantity']
+    return {
+        'key': source_order_identity(order, source), 'date': delivery, 'order_id': order.get('order_id'),
+        'ready_label': f'Ready for 5pm {ready.day}{suffix} {ready:%b}',
+        'models': [{'name': name, 'short_name': name.split()[-1], 'rows': sorted(counts.items()),
+                    'total': sum(counts.values())} for name, counts in models.items()],
+        'cushions': sorted(cushions.items()), 'total': sum(cushions.values()),
+        'sheet_total': sum(order['quantities'].values()), 'expected_quantity': order['expected_quantity'],
+        'unknown': sorted(unknown),
+    }
 
 
 def sync_invoice_build_lists():
@@ -5338,6 +5363,70 @@ InvoiceEmailAttempt = register_invoice_email(app, db, {
     "state_model": InvoiceSheetSyncState,
     "money": invoice_gbp,
 })
+
+
+@app.get('/production_sheets', defaults={'download': False})
+@app.get('/production_sheets/pdf', endpoint='download_production_sheets', defaults={'download': True})
+def production_sheets(download):
+    if 'worker' not in session:
+        return redirect(url_for('login'))
+
+    source = ensure_invoice_generator_tables()
+    state = db.session.get(InvoiceSheetSyncState, 1)
+    deliveries = sorted((production_delivery(order, source) for order in source['invoices']),
+                        key=lambda delivery: delivery['date'])
+    months = {}
+    by_key = {}
+    for delivery in deliveries:
+        month = f"{delivery['date']:%Y-%m}"
+        group = months.setdefault(month, {'label': f"{delivery['date']:%B %Y}", 'deliveries': []})
+        group['deliveries'].append(delivery)
+        by_key[delivery['key']] = delivery
+
+    period = request.args.get('period', '')
+    if not period and deliveries:
+        today = london_now().date()
+        next_delivery = next((delivery for delivery in deliveries if delivery['date'] >= today), deliveries[-1])
+        period = f"{next_delivery['date']:%Y-%m}"
+    selected = []
+    period_label = ''
+    file_period = period
+    if period in months:
+        selected = months[period]['deliveries']
+        period_label = months[period]['label']
+    elif period in by_key:
+        delivery = by_key[period]
+        selected = [delivery]
+        period_label = f"Delivery {delivery['date']:%d %B %Y}"
+        file_period = delivery['date'].isoformat()
+    elif period or download:
+        abort(404, 'This production period is no longer available in the synced sheet.')
+
+    html = render_template(
+        'production_sheets.html', source=source, sync_state=state, months=months, period=period,
+        period_label=period_label, deliveries=selected, download=download,
+        sync_stale=bool(state.last_success_at and datetime.utcnow() - state.last_success_at > timedelta(minutes=15)),
+    )
+    if not download:
+        return html
+
+    try:
+        # Use the existing Chromium install if invoice email was configured on this server.
+        config = load_invoice_email_config()
+    except InvoiceEmailError:
+        config = None
+    try:
+        pdf = render_pdf(html, config)
+    except InvoiceEmailError:
+        flash('The PDF download is unavailable. Use Print / Save PDF to save a copy.', 'warning')
+        return redirect(url_for('production_sheets', period=period))
+
+    response = make_response(pdf)
+    response.headers['Content-Type'] = 'application/pdf'
+    response.headers['Content-Disposition'] = f'attachment; filename="production-sheets-{file_period}.pdf"'
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 class InvoicePackagingJob(db.Model):
