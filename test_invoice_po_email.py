@@ -295,6 +295,17 @@ class POSyncTests(unittest.TestCase):
     def quantity(self):
         return next(line['quantity'] for line in tracker.generated_invoice_payload(self.invoice, {})['lines'] if line['sku'] == self.sku)
 
+    def test_removing_a_po_product_keeps_the_imported_order(self):
+        self.assertEqual(1, self.sync()['added'])
+        self.assertEqual(2, self.quantity())
+        fields = {'invoice_exclusions_present': '1', 'excluded_sku': self.sku}
+        self.assertEqual(303, self.save_invoice(overrides=fields).status_code)
+        self.assertEqual(0, self.quantity())
+        self.assertEqual(self.invoice_id, self.order().invoice_id)
+        self.assertEqual({self.sku: 2}, json.loads(self.order().applied_items_json))
+        self.assertEqual(0, self.sync()['added'])
+        self.assertEqual(0, self.quantity())
+
     def test_clear_draft_order_adds_once_and_survives_sheet_sync_and_invoice_saves(self):
         original_lines = self.invoice.lines_json
         previous = self.quantity()

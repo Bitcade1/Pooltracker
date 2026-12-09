@@ -97,10 +97,12 @@
                 </tr>
             {% endfor %}
                 <tr><td colspan="2" class="closing-cell">
+                    {% if invoice.delivery_pence %}
                     <div class="delivery-charge">
                         <div>Delivery (Per trip)<div class="delivery-quantity">{{ invoice.delivery_trips }} units x {{ invoice.delivery_unit_pence|invoice_gbp }}/unit</div></div>
                         <span class="number">{{ invoice.delivery_pence|invoice_gbp }}</span>
                     </div>
+                    {% endif %}
                     <div class="tax-row"><span>VAT ({{ '%g'|format(invoice.presentation.vat_basis_points / 100) }}%)</span><span class="number">{{ invoice.vat_pence|invoice_gbp }}</span></div>
                     <section class="payment-summary">
                         <p class="total">{{ invoice.grand_total_pence|invoice_gbp }}</p>

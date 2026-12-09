@@ -10,8 +10,8 @@
     </header>
     <div class="overview-grid">
         <div class="overview-card"><span class="stat-caption">Upcoming invoices</span><strong>{{ invoices|length }}</strong><span class="muted">Ready to review and prepare</span></div>
-        <div class="overview-card"><span class="stat-caption">Tables on the schedule</span><strong>{{ invoices|sum(attribute='quantity') }}</strong><span class="muted">Across your active invoices</span></div>
-        <div class="overview-card delivery-overview"><span class="stat-caption">Delivery per invoice</span><strong>&pound;630<span>.00</span></strong><span class="muted">3 lorries &times; &pound;210, before VAT</span></div>
+        <div class="overview-card"><span class="stat-caption">Tables on the schedule</span><strong>{{ invoices|sum(attribute='ordered_quantity') }}</strong><span class="muted">Across your active invoices</span></div>
+        <div class="overview-card delivery-overview"><span class="stat-caption">Standard delivery charge</span><strong>&pound;630<span>.00</span></strong><span class="muted">3 lorries &times; &pound;210, before VAT</span></div>
     </div>
     {% for category, message in get_flashed_messages(with_categories=true) %}
     <div class="notice {{ category }}" role="status">{{ message }}</div>
@@ -158,7 +158,7 @@
                href="{{ url_for('invoice_generator', invoice=invoice.record.id) }}"
                {% if selected and selected.record.id == invoice.record.id %}aria-current="page"{% endif %}>
                 <strong class="delivery-title">{{ invoice.delivery_label }}</strong>
-                <span class="card-detail">{{ invoice.quantity }} tables <span class="card-separator">/</span> {{ invoice.record.month }}</span>
+                <span class="card-detail">{{ invoice.ordered_quantity }} tables <span class="card-separator">/</span> {{ invoice.record.month }}</span>
                 <span class="card-bottom"><span class="status-pill {% if invoice.record.saved_at %}status-ready{% else %}status-draft{% endif %}">{% if invoice.record.saved_at %}Saved{% else %}Draft{% endif %}</span>
                     <span class="card-amount">{% if invoice.missing_prices %}{{ invoice.missing_prices }} unpriced{% else %}{{ invoice.grand_total_pence|invoice_gbp }}{% endif %}</span></span>
                 {% if invoice.record.id|string in sync_data.pending %}<span class="warning">Sheet changes to review</span>{% endif %}
@@ -198,10 +198,19 @@
         {% if selected %}
         {% set record = selected.record %}
         {% set editing = submitted and submitted.get('action') == 'save_invoice' %}
+        {% set editing_exclusions = editing and submitted.get('invoice_exclusions_present') == '1' %}
+        {% set excluded_skus = submitted.getlist('excluded_sku') if editing_exclusions else selected.presentation.get('excluded_skus', []) %}
+        {% set exclude_delivery = submitted.get('exclude_delivery') == '1' if editing_exclusions else selected.presentation.get('exclude_delivery', false) %}
+        {% macro invoice_item_control(name, value, description, excluded) %}
+            {% set action = 'Restore' if excluded else 'Remove' %}
+            <input type="hidden" class="item-exclusion" name="{{ name }}" value="{{ value }}" {% if not excluded %}disabled{% endif %}>
+            <button type="button" class="toggle-invoice-item{% if excluded %} secondary{% endif %}" data-description="{{ description }}"
+                aria-label="{{ action }} {{ description }}">{{ action }}</button>
+        {% endmacro %}
         <section class="panel invoice-editor">
             <span class="eyebrow editor-eyebrow">INVOICE DETAILS</span>
             <h2 class="editor-title">{{ selected.delivery_label }}</h2>
-            <p class="muted editor-meta">{{ selected.quantity }} tables &middot; {% if record.saved_at %}Saved {{ record.saved_at.strftime('%d/%m/%Y %H:%M') }} by {{ record.saved_by }}{% else %}Draft - ready for your prices{% endif %}</p>
+            <p class="muted editor-meta"><span id="invoice-table-quantity">{{ selected.quantity }}</span> tables on invoice &middot; {% if record.saved_at %}Saved {{ record.saved_at.strftime('%d/%m/%Y %H:%M') }} by {{ record.saved_by }}{% else %}Draft - ready for your prices{% endif %}</p>
             {% if build_order %}
             <div class="notice">
                 {% if build_order.deadline %}
@@ -245,6 +254,7 @@
                 <input type="hidden" name="invoice_id" value="{{ record.id }}">
                 <input type="hidden" name="invoice_version" value="{{ selected.version }}">
                 <input type="hidden" name="custom_items_present" value="1">
+                <input type="hidden" name="invoice_exclusions_present" value="1">
                 <div class="fields">
                     <label>Invoice reference
                         <input type="text" name="reference" maxlength="80" required value="{{ submitted.get('reference', '') if editing else record.reference }}">
@@ -271,22 +281,29 @@
                         <input type="number" id="vat-rate" name="vat_rate" min="0" max="100" step="0.01" required value="{{ submitted.get('vat_rate', '') if editing else selected.presentation.vat_basis_points|invoice_cost_input }}">
                     </label>
                 </div>
-                <label class="checkbox"><input type="checkbox" id="show-zero"> Show zero-quantity products</label>
+                <div class="invoice-line-filters">
+                    <label class="checkbox"><input type="checkbox" id="show-zero"> Show zero-quantity products</label>
+                    <label class="checkbox" id="removed-items-filter" hidden><input type="checkbox" id="show-removed"> Show removed items</label>
+                </div>
                 <div class="table-scroll">
                     <table class="lines-table">
-                        <colgroup><col style="width: 43%"><col style="width: 12%"><col style="width: 23%"><col style="width: 22%"></colgroup>
-                        <thead><tr><th>Product / SKU</th><th class="number">Qty</th><th class="number">Unit cost ex VAT (GBP)</th><th class="number">Line total ex VAT</th></tr></thead>
+                        <colgroup><col style="width: 36%"><col style="width: 10%"><col style="width: 22%"><col style="width: 20%"><col style="width: 12%"></colgroup>
+                        <thead><tr><th>Product / SKU</th><th class="number">Qty</th><th class="number">Unit cost ex VAT (GBP)</th><th class="number">Line total ex VAT</th><th><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody>
                         {% for line in selected.lines %}
-                        <tr data-quantity="{{ line.quantity }}" {% if not line.quantity %}class="zero-row" hidden{% endif %}>
+                        {% set excluded = line.sku in excluded_skus %}
+                        <tr data-invoice-item data-quantity="{{ line.ordered_quantity }}" class="{% if not line.ordered_quantity %}zero-row {% endif %}{% if excluded %}removed-invoice-item{% endif %}"
+                            {% if excluded or not line.ordered_quantity %}hidden{% endif %}>
                             <td>{{ line.description }}<span class="sku">{{ line.sku }}</span>
                                 {% for po in line.po_quantities %}<span class="sku">Includes {{ po.quantity }} for {{ po.po_number }}</span>{% endfor %}
                             </td>
-                            <td class="number">{{ line.quantity }}</td>
+                            <td class="number">{{ line.ordered_quantity }}</td>
+                            {% set cost = line.unit_cost_pence|invoice_cost_input %}
                             <td><input class="unit-cost" type="number" step="0.01" min="0" max="99999999.99" name="cost_{{ line.sku }}"
-                                aria-label="Unit cost for {{ line.description }}" placeholder="Not set"
-                                value="{{ submitted.get('cost_' + line.sku, '') if editing else line.unit_cost_pence|invoice_cost_input }}"></td>
-                            <td class="number line-total">{% if line.quantity %}{{ line.total_pence|invoice_gbp }}{% else %}&pound;0.00{% endif %}</td>
+                                aria-label="Unit cost for {{ line.description }}" placeholder="Not set" {% if excluded %}disabled{% endif %}
+                                value="{{ submitted.get('cost_' + line.sku, cost) if editing else cost }}"></td>
+                            <td class="number line-total">{% if excluded %}Removed{% elif line.quantity %}{{ line.total_pence|invoice_gbp }}{% else %}&pound;0.00{% endif %}</td>
+                            <td>{% if line.ordered_quantity or excluded %}{{ invoice_item_control('excluded_sku', line.sku, line.description, excluded) }}{% endif %}</td>
                         </tr>
                         {% endfor %}
                         </tbody>
@@ -325,19 +342,20 @@
                 </section>
                 <div class="table-scroll">
                     <table class="delivery-table">
-                        <colgroup><col style="width:43%"><col style="width:12%"><col style="width:23%"><col style="width:22%"></colgroup>
-                        <tbody><tr class="delivery-row">
+                        <colgroup><col style="width:36%"><col style="width:10%"><col style="width:22%"><col style="width:20%"><col style="width:12%"></colgroup>
+                        <tbody><tr class="delivery-row{% if exclude_delivery %} removed-invoice-item{% endif %}" id="invoice-delivery-row" data-invoice-item {% if exclude_delivery %}hidden{% endif %}>
                             <td><strong>Delivery (Per trip)</strong><span class="sku">3 lorries &middot; fixed delivery charge</span></td>
                             <td class="number">{{ selected.delivery_trips }}</td>
                             <td class="number">{{ selected.delivery_unit_pence|invoice_gbp }}</td>
-                            <td class="number">{{ selected.delivery_pence|invoice_gbp }}</td>
+                            <td class="number line-total">{{ 'Removed' if exclude_delivery else selected.standard_delivery_pence|invoice_gbp }}</td>
+                            <td>{{ invoice_item_control('exclude_delivery', '1', 'delivery charge', exclude_delivery) }}</td>
                         </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="totals">
                     <div>Items<strong id="invoice-items-total">{{ selected.items_subtotal_pence|invoice_gbp }}</strong></div>
-                    <div>Delivery<strong>{{ selected.delivery_pence|invoice_gbp }}</strong></div>
+                    <div>Delivery<strong id="invoice-delivery-total">{{ selected.delivery_pence|invoice_gbp }}</strong></div>
                     <div>Subtotal (ex VAT)<strong id="invoice-subtotal">{{ selected.taxable_subtotal_pence|invoice_gbp }}</strong></div>
                     <div>VAT<strong id="invoice-vat">{{ selected.vat_pence|invoice_gbp }}</strong></div>
                     <div class="grand-total">Invoice total<strong id="invoice-total">{{ selected.grand_total_pence|invoice_gbp }}</strong></div>
@@ -403,15 +421,36 @@
     }
     if (!form) return;
     const showZero = document.getElementById('show-zero');
-    showZero.addEventListener('change', () => {
-        form.querySelectorAll('.zero-row').forEach(row => row.hidden = !showZero.checked);
-    });
+    const showRemoved = document.getElementById('show-removed');
+    const removedItemsFilter = document.getElementById('removed-items-filter');
+    const deliveryRow = document.getElementById('invoice-delivery-row');
+    const invoiceItemRows = form.querySelectorAll('[data-invoice-item]');
+    const productRows = form.querySelectorAll('tr[data-quantity]');
+    const standardDelivery = {{ selected.standard_delivery_pence if selected else 0 }};
+    function updateInvoiceItemVisibility() {
+        let hasRemovedItems = false;
+        invoiceItemRows.forEach(row => {
+            const removed = row.classList.contains('removed-invoice-item');
+            if (removed) hasRemovedItems = true;
+            row.hidden = removed ? !showRemoved.checked : row.classList.contains('zero-row') && !showZero.checked;
+        });
+        removedItemsFilter.hidden = !hasRemovedItems;
+        if (!hasRemovedItems) showRemoved.checked = false;
+    }
+    showZero.addEventListener('change', updateInvoiceItemVisibility);
+    showRemoved.addEventListener('change', updateInvoiceItemVisibility);
     const money = pence => new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'}).format(pence / 100);
     function updateTotals() {
         let total = 0;
         let missing = 0;
-        form.querySelectorAll('tr[data-quantity]').forEach(row => {
+        let tableQuantity = 0;
+        productRows.forEach(row => {
+            if (row.classList.contains('removed-invoice-item')) {
+                row.querySelector('.line-total').textContent = 'Removed';
+                return;
+            }
             const quantity = Number(row.dataset.quantity);
+            tableQuantity += quantity;
             const value = row.querySelector('.unit-cost').value.trim();
             const valid = /^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(value);
             const [whole, fraction = ''] = value.split('.');
@@ -441,9 +480,14 @@
         const validVat = /^[0-9]{1,3}(\.[0-9]{1,2})?$/.test(vatText) && Number(vatText) <= 100;
         const [vatWhole, vatFraction = ''] = vatText.split('.');
         const vatBasisPoints = validVat ? Number(vatWhole) * 100 + Number(vatFraction.padEnd(2, '0')) : 0;
-        const subtotal = total + {{ selected.delivery_pence if selected else 0 }};
+        const deliveryRemoved = deliveryRow.classList.contains('removed-invoice-item');
+        const delivery = deliveryRemoved ? 0 : standardDelivery;
+        const subtotal = total + delivery;
         const vat = Math.floor((subtotal * vatBasisPoints + 5000) / 10000);
+        document.getElementById('invoice-table-quantity').textContent = tableQuantity;
+        deliveryRow.querySelector('.line-total').textContent = deliveryRemoved ? 'Removed' : money(delivery);
         document.getElementById('invoice-items-total').textContent = money(total);
+        document.getElementById('invoice-delivery-total').textContent = money(delivery);
         document.getElementById('invoice-subtotal').textContent = money(subtotal);
         document.getElementById('invoice-vat').textContent = validVat ? money(vat) : 'Enter a valid VAT rate';
         document.getElementById('invoice-total').textContent = !validVat ? 'Enter a valid VAT rate' : missing ? `${money(subtotal + vat)} (partial)` : money(subtotal + vat);
@@ -461,7 +505,23 @@
         updateTotals();
     }
     form.addEventListener('input', event => {
-        if (event.target !== showZero) markInvoiceDirty();
+        if (event.target !== showZero && event.target !== showRemoved) markInvoiceDirty();
+    });
+    form.addEventListener('click', event => {
+        const button = event.target.closest('.toggle-invoice-item');
+        if (!button) return;
+        const row = button.closest('tr');
+        const removed = row.classList.toggle('removed-invoice-item');
+        row.querySelector('.item-exclusion').disabled = !removed;
+        const cost = row.querySelector('.unit-cost');
+        if (cost) cost.disabled = removed;
+        const action = removed ? 'Restore' : 'Remove';
+        button.classList.toggle('secondary', removed);
+        button.textContent = action;
+        button.setAttribute('aria-label', `${action} ${button.dataset.description}`);
+        updateInvoiceItemVisibility();
+        if (row.hidden) (removedItemsFilter.hidden ? showZero : showRemoved).focus({preventScroll: true});
+        markInvoiceDirty();
     });
     const customBody = document.getElementById('custom-items-body');
     const addCustom = document.getElementById('add-custom-item');
@@ -509,6 +569,7 @@
         event.returnValue = '';
     });
     updateCustomVisibility();
+    updateInvoiceItemVisibility();
     updateTotals();
 })();
 </script>

@@ -4911,7 +4911,7 @@ def invoice_custom_form_rows(form):
             for index in range(min(50, max(map(len, fields))))]
 
 
-def parse_invoice_presentation(form, invoice):
+def parse_invoice_presentation(form, invoice, lines):
     settings = invoice_presentation(invoice)
     result = {}
     for key in ("invoice_date", "due_date"):
@@ -4947,11 +4947,26 @@ def parse_invoice_presentation(form, invoice):
             custom_items.append({"description": description, "quantity": int(quantity),
                                  "unit_cost_pence": parse_invoice_unit_cost(row["cost"])})
     result["custom_items"] = custom_items
+    excluded_skus = set(settings.get("excluded_skus", []))
+    exclude_delivery = settings.get("exclude_delivery", False)
+    if form.get("invoice_exclusions_present") == "1":
+        line_skus = {line["sku"] for line in lines}
+        submitted_skus = set(form.getlist("excluded_sku"))
+        if submitted_skus - line_skus:
+            raise ValueError("An invoice item changed. Review the current items and save again.")
+        excluded_skus = (excluded_skus - line_skus) | submitted_skus
+        exclude_delivery = form.get("exclude_delivery") == "1"
+    if excluded_skus:
+        result["excluded_skus"] = sorted(excluded_skus)
+    if exclude_delivery:
+        result["exclude_delivery"] = True
     return result
 
 
 def generated_invoice_payload(invoice, prices):
     lines = invoice_lines_with_special_orders(invoice)
+    presentation = invoice_presentation(invoice)
+    excluded_skus = set(presentation.get("excluded_skus", []))
     # A saved invoice owns its price snapshot. Defaults only fill unsaved drafts.
     if invoice.saved_at is None:
         for line in lines:
@@ -4959,6 +4974,9 @@ def generated_invoice_payload(invoice, prices):
     missing = 0
     subtotal = 0
     for line in lines:
+        line["ordered_quantity"] = line["quantity"]
+        if line["sku"] in excluded_skus:
+            line["quantity"] = 0
         price = line["unit_cost_pence"]
         line["total_pence"] = None if price is None else price * line["quantity"]
         if line["quantity"]:
@@ -4966,7 +4984,6 @@ def generated_invoice_payload(invoice, prices):
                 missing += 1
             else:
                 subtotal += line["total_pence"]
-    presentation = invoice_presentation(invoice)
     custom_items = []
     custom_pence = 0
     for item in presentation.get("custom_items", []):
@@ -4976,7 +4993,8 @@ def generated_invoice_payload(invoice, prices):
             missing += 1
         else:
             custom_pence += amount
-    delivery_pence = INVOICE_DELIVERY_TRIPS * INVOICE_DELIVERY_UNIT_PENCE
+    standard_delivery_pence = INVOICE_DELIVERY_TRIPS * INVOICE_DELIVERY_UNIT_PENCE
+    delivery_pence = 0 if presentation.get("exclude_delivery") else standard_delivery_pence
     taxable_subtotal = subtotal + custom_pence + delivery_pence
     vat_pence = (taxable_subtotal * presentation["vat_basis_points"] + 5000) // 10000
     try:
@@ -4987,12 +5005,14 @@ def generated_invoice_payload(invoice, prices):
     return {
         "record": invoice, "lines": lines,
         "sheet_quantity": sum(line['sheet_quantity'] for line in lines),
+        "ordered_quantity": sum(line["ordered_quantity"] for line in lines),
         "quantity": sum(line["quantity"] for line in lines),
         "missing_prices": missing, "total_pence": subtotal,
         "version": invoice_record_version(invoice),
         "presentation": presentation, "vat_pence": vat_pence, "grand_total_pence": taxable_subtotal + vat_pence,
         "delivery_trips": INVOICE_DELIVERY_TRIPS, "delivery_unit_pence": INVOICE_DELIVERY_UNIT_PENCE,
-        "delivery_pence": delivery_pence, "taxable_subtotal_pence": taxable_subtotal,
+        "delivery_pence": delivery_pence, "standard_delivery_pence": standard_delivery_pence,
+        "taxable_subtotal_pence": taxable_subtotal,
         "custom_items": custom_items, "custom_pence": custom_pence, "items_subtotal_pence": subtotal + custom_pence,
         "delivery_date": delivery_date, "delivery_label": f"Delivery Date {delivery_date} - {invoice.reference}",
         "invoice_date_label": date.fromisoformat(presentation["invoice_date"]).strftime("%d %b %Y").lstrip("0"),
@@ -5113,18 +5133,24 @@ def invoice_generator():
                 if request.form.get("invoice_version") != invoice_record_version(invoice):
                     raise ValueError("This invoice changed while the form was open. Review the current quantities and save again.")
                 effective_lines = invoice_lines_with_special_orders(invoice)
+                presentation = parse_invoice_presentation(request.form, invoice, effective_lines)
+                excluded_skus = set(presentation.get("excluded_skus", []))
                 lines = [dict(line, quantity=line['sheet_quantity']) for line in effective_lines]
                 for line in lines:
                     line.pop('sheet_quantity', None)
                     line.pop('po_quantities', None)
-                    line["unit_cost_pence"] = parse_invoice_unit_cost(request.form.get("cost_" + line["sku"]))
+                    sku = line["sku"]
+                    if sku not in excluded_skus:
+                        line["unit_cost_pence"] = parse_invoice_unit_cost(request.form.get("cost_" + sku))
+                    elif invoice.saved_at is None:
+                        price = db.session.get(InvoiceItemPrice, sku)
+                        line["unit_cost_pence"] = price.unit_cost_pence if price else None
                 reference = request.form.get("reference", "").strip()
                 collection_date = request.form.get("collection_date", "").strip()
                 if not reference or len(reference) > 80 or not collection_date or len(collection_date) > 40:
                     raise ValueError("Enter an invoice reference (up to 80 characters) and collection date (up to 40 characters).")
                 details = {key: request.form.get(key, "").strip()
                            for key in ("seller_details", "customer_details", "notes")}
-                presentation = parse_invoice_presentation(request.form, invoice)
                 if any(len(value) > 4000 for value in details.values()):
                     raise ValueError("Keep each address or notes field within 4,000 characters.")
                 invoice.lines_json = json.dumps(lines)
@@ -5134,7 +5160,7 @@ def invoice_generator():
                 for key, value in details.items():
                     setattr(invoice, key, value)
                 # Remember entered prices by SKU for other drafts without rewriting saved invoices.
-                ordered_skus = {line['sku'] for line in effective_lines if line['quantity']}
+                ordered_skus = {line['sku'] for line in effective_lines if line['quantity']} - excluded_skus
                 for line in lines:
                     if line['sku'] in ordered_skus and line["unit_cost_pence"] is not None:
                         price = db.session.get(InvoiceItemPrice, line["sku"])

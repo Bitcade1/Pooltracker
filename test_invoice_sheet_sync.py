@@ -512,6 +512,22 @@ class InvoiceSyncTests(unittest.TestCase):
         self.assertEqual(presentation, self.invoice.presentation_json)
         self.assertEqual(64000, tracker.generated_invoice_payload(self.invoice, {})["custom_pence"])
 
+    def test_removed_product_stays_off_the_invoice_after_applying_sheet_changes(self):
+        sku = self.products[0]["sku"]
+        fields = {"invoice_exclusions_present": "1", "excluded_sku": sku}
+        self.assertEqual(303, self.save_invoice("10.00", overrides=fields).status_code)
+        source = self.incoming()
+        order = self.change_order(source)
+        tracker.apply_invoice_sheet_source(source)
+        self.assertEqual(303, self.review("apply").status_code)
+
+        payload = tracker.generated_invoice_payload(self.invoice, {})
+        self.assertEqual(38, payload["ordered_quantity"])
+        self.assertEqual(30, payload["quantity"])
+        self.assertEqual(30000, payload["total_pence"])
+        rows, _ = tracker.invoice_body_rows(self.invoice)
+        self.assertEqual(order["quantities"][sku], rows[sku]["quantity"])
+
 
 class SyncCommandTests(unittest.TestCase):
     def test_missing_database_does_not_create_an_empty_database(self):

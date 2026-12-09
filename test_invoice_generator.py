@@ -293,6 +293,49 @@ class InvoiceGeneratorTests(unittest.TestCase):
         self.assertEqual([], tracker.generated_invoice_payload(self.invoice, {})["custom_items"])
         self.assertEqual(200, self.client.get(f"/invoice_generator/{self.invoice_id}/print").status_code)
 
+    def test_automatic_items_can_be_removed_and_restored(self):
+        product = self.products[0]
+        sku = product["sku"]
+        self.save_prices("25.00")
+        fields = {"invoice_exclusions_present": "1", "excluded_sku": sku, "exclude_delivery": "1",
+                  "cost_" + sku: "", "vat_rate": "20"}
+        self.assertEqual(303, self.save_invoice("100.00", overrides=fields).status_code)
+        payload = tracker.generated_invoice_payload(self.invoice, {})
+        self.assertEqual(35, payload["ordered_quantity"])
+        self.assertEqual(30, payload["quantity"])
+        self.assertEqual(0, payload["missing_prices"])
+        self.assertEqual(0, payload["delivery_pence"])
+        self.assertEqual(360000, payload["grand_total_pence"])
+        self.assertEqual(2500, tracker.db.session.get(tracker.InvoiceItemPrice, sku).unit_cost_pence)
+        print_url = f"/invoice_generator/{self.invoice_id}/print"
+        printed = self.client.get(print_url)
+        self.assertEqual(200, printed.status_code)
+        self.assertNotIn(product["description"].encode(), printed.data)
+        self.assertNotIn(b"Delivery (Per trip)", printed.data)
+        page = self.client.get(f"/invoice_generator?invoice={self.invoice_id}")
+        self.assertIn(f'aria-label="Restore {product["description"]}"'.encode(), page.data)
+        self.assertIn(b'aria-label="Restore delivery charge"', page.data)
+        self.assertIn(b'value="25.00"', page.data)
+
+        # An older save form leaves the saved exclusions in place.
+        self.assertEqual(303, self.save_invoice("100.00").status_code)
+        self.assertEqual(30, tracker.generated_invoice_payload(self.invoice, {})["quantity"])
+        self.assertEqual(303, self.save_invoice("100.00", overrides={"invoice_exclusions_present": "1"}).status_code)
+        payload = tracker.generated_invoice_payload(self.invoice, {})
+        self.assertEqual(35, payload["quantity"])
+        self.assertEqual(63000, payload["delivery_pence"])
+        self.assertIn(product["description"].encode(), self.client.get(print_url).data)
+
+    def test_invalid_invoice_save_keeps_submitted_removals_without_saving_them(self):
+        product = self.products[0]
+        response = self.save_invoice(overrides={"invoice_exclusions_present": "1", "excluded_sku": product["sku"],
+                                                "exclude_delivery": "1", "reference": ""})
+        self.assertEqual(400, response.status_code)
+        self.assertIn(f'aria-label="Restore {product["description"]}"'.encode(), response.data)
+        self.assertIn(b'aria-label="Restore delivery charge"', response.data)
+        self.assertEqual(35, tracker.generated_invoice_payload(self.invoice, {})["quantity"])
+        self.assertIsNone(self.invoice.saved_at)
+
     def test_invalid_custom_items_are_atomic_and_retain_submitted_fields(self):
         self.save_invoice("10.00")
         original = (self.invoice.presentation_json, self.invoice.lines_json)
