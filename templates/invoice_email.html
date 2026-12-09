@@ -38,7 +38,7 @@
                     <strong id="ai-suggested-subject"></strong><pre id="ai-suggested-body"></pre>
                     <div class="ai-actions"><button type="button" id="apply-ai">Use this wording</button><button type="button" class="secondary" id="discard-ai">Keep my original</button></div>
                 </section>
-                <div class="attachment"><span class="pdf-icon" aria-hidden="true">PDF</span><div><strong>{{ invoice.record.reference }}.pdf</strong><span class="muted">Logo, addresses, items, delivery and VAT</span></div>
+                <div class="attachment"><span class="pdf-icon" aria-hidden="true">PDF</span><div><strong>{{ invoice.record.reference }}.pdf</strong><span class="muted">Logo, addresses, items{% if invoice.delivery_pence %}, delivery{% endif %} and VAT</span></div>
                     {% if config_ready %}<a target="_blank" rel="noopener" href="{{ url_for('invoice_email_pdf', invoice_id=invoice.record.id) }}">View PDF</a>{% else %}<a target="_blank" rel="noopener" href="{{ url_for('print_generated_invoice', invoice_id=invoice.record.id) }}">Preview invoice</a>{% endif %}
                 </div>
                 {% if history %}<label class="resend-option"><input type="checkbox" name="send_another" value="1"> Send another copy (check Sent Items first if a previous send is unconfirmed)</label>{% endif %}
@@ -50,7 +50,7 @@
                 <span class="eyebrow">ATTACHED INVOICE</span><h2>{{ invoice.record.reference }}</h2>
                 <p class="muted">Delivery Date {{ invoice.delivery_date }}</p>
                 <dl><div><dt>Items</dt><dd>{{ invoice.items_subtotal_pence|invoice_gbp }}</dd></div>
-                    <div><dt>Delivery &middot; 3 lorries</dt><dd>{{ invoice.delivery_pence|invoice_gbp }}</dd></div>
+                    {% if invoice.delivery_pence %}<div><dt>Delivery &middot; {{ invoice.delivery_trips }} lorries</dt><dd>{{ invoice.delivery_pence|invoice_gbp }}</dd></div>{% endif %}
                     <div><dt>VAT</dt><dd>{{ invoice.vat_pence|invoice_gbp }}</dd></div>
                     <div class="email-total"><dt>Total</dt><dd>{{ invoice.grand_total_pence|invoice_gbp }}</dd></div></dl>
                 <p class="muted">The attachment uses this saved invoice. Save changes on the invoice page before emailing.</p>

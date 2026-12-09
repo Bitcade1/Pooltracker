@@ -229,7 +229,7 @@
                 <h2>The sheet has changed</h2>
                 <p>The saved invoice is unchanged. The sheet now shows reference {{ sheet_change.order.reference }}, collection {{ sheet_change.order.collection_date }}, and {{ sheet_change.order.quantities.values()|sum }} tables.</p>
                 <div class="table-scroll"><table style="min-width: 400px">
-                    <thead><tr><th>Product</th><th class="number">Saved qty</th><th class="number">Sheet qty</th></tr></thead>
+                    <thead><tr><th>Product</th><th class="number">Previous sheet qty</th><th class="number">New sheet qty</th></tr></thead>
                     <tbody>{% for line in sheet_comparison %}
                         <tr><td>{{ line.description }}</td><td class="number">{{ line.old_quantity }}</td><td class="number">{{ line.new_quantity }}</td></tr>
                     {% endfor %}</tbody>
@@ -246,7 +246,7 @@
             </div>
             {% endif %}
             {% if selected.sheet_quantity != record.expected_quantity %}
-            <div class="notice warning">The column heading says {{ record.expected_quantity }} tables, but the spreadsheet product quantities add up to {{ selected.sheet_quantity }}. This invoice uses the product quantities, plus any special PO orders shown below.</div>
+            <div class="notice warning">The column heading says {{ record.expected_quantity }} tables, but the spreadsheet product quantities add up to {{ selected.sheet_quantity }}.</div>
             {% endif %}
             <form method="post" id="invoice-form" action="{{ url_for('invoice_generator', invoice=record.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ session['invoice_generator_csrf'] }}">
