@@ -1898,7 +1898,7 @@ def cnc_monthly_cut_file_history():
 
 # Inclusive last production dates for months with a shutdown.
 PRODUCTION_LAST_WORKDAYS = {(2026, 12): date(2026, 12, 18)}
-CNC_GOAL_DEADLINES = {(2026, 12): date(2026, 12, 11)}
+CNC_GOAL_DEADLINES = {(2026, 12): date(2026, 12, 14)}
 
 
 def is_production_workday(day, excluded_dates=()):

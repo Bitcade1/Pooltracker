@@ -186,23 +186,27 @@ class CncColourOffcutTests(unittest.TestCase):
         self.assertIn(b'id="completed-today-count">0.25<', response.data)
         self.assertIn(b'id="completed-month-count">0.25<', response.data)
 
-    def test_dashboard_paces_december_goal_through_the_eleventh_inclusive(self):
+    def test_dashboard_paces_december_goal_through_the_fourteenth_inclusive(self):
         tracker.db.session.add(tracker.BonusGoal(
             area='cnc', worker_name='Tom E and Jack E', target_count=90, year=2026, month=12,
         ))
         tracker.db.session.commit()
         cases = [
-            (datetime(2026, 12, 1, 9), '9.00', '10'),
-            (datetime(2026, 12, 11, 9), '1.00', '90'),
-            (datetime(2026, 12, 11, 12, 30), '0.53', '168.8'),
-            (datetime(2026, 12, 11, 17), '0.00', 'N/A'),
-            (datetime(2026, 12, 14, 9), '0.00', 'N/A'),
+            (datetime(2026, 12, 1, 9), '10.00', '9'),
+            (datetime(2026, 12, 11, 9), '2.00', '45'),
+            (datetime(2026, 12, 11, 12, 30), '1.53', '58.7'),
+            (datetime(2026, 12, 11, 17), '1.00', '90'),
+            (datetime(2026, 12, 12, 12), '1.00', '90'),
+            (datetime(2026, 12, 14, 9), '1.00', '90'),
+            (datetime(2026, 12, 14, 12, 30), '0.53', '168.8'),
+            (datetime(2026, 12, 14, 17), '0.00', 'N/A'),
+            (datetime(2026, 12, 15, 9), '0.00', 'N/A'),
         ]
         for now, workdays, needed in cases:
             with self.subTest(now=now), patch.object(tracker, 'london_now', return_value=now):
                 response = self.client.get('/cnc_dashboard')
                 self.assertEqual(200, response.status_code)
-                self.assertIn(f'90 left / {workdays} working days through 11 Dec', response.get_data(as_text=True))
+                self.assertIn(f'90 left / {workdays} working days through 14 Dec', response.get_data(as_text=True))
                 self.assertIn(f'class="headline-stat-value">{needed}</div>', response.get_data(as_text=True))
 
     def test_cnc_goal_preview_respects_the_december_deadline(self):
@@ -216,7 +220,7 @@ class CncColourOffcutTests(unittest.TestCase):
                     patch.object(tracker, 'cnc_completed_quantity_total', return_value=90):
                 response = self.client.get('/cnc_dashboard')
             self.assertEqual(200, response.status_code)
-            self.assertIn(b'90 left / 9.00 working days through 11 Dec', response.data)
+            self.assertIn(b'90 left / 10.00 working days through 14 Dec', response.data)
 
     def test_existing_singular_colour_sides_gets_missing_offcut_on_dashboard_open(self):
         sides = self.job('7ft Champ - Colour Sides')
