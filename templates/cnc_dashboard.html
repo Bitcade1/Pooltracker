@@ -824,10 +824,10 @@
                 </h2>
                 <div class="queue-count">{{ queues[machine]|length }} queued</div>
                 <div class="queue-list">
-                    {% set queue_ns = namespace(previous_job_name='') %}
+                    {% set queue_ns = namespace(previous_group='') %}
                     {% for item in queues[machine] %}
-                        {% set item_job_name = item.job.name|lower %}
-                        {% set is_changeover = queue_ns.previous_job_name and queue_ns.previous_job_name != item_job_name %}
+                        {% set changeover_group = item.job.name|cnc_changeover_group %}
+                        {% set is_changeover = queue_ns.previous_group and queue_ns.previous_group != changeover_group %}
                         {% if is_changeover %}
                             <div class="queue-change-divider">Change job here</div>
                         {% endif %}
@@ -848,7 +848,7 @@
                                 <button type="button" class="complete-btn" data-item-id="{{ item.id }}">Complete</button>
                             {% endif %}
                         </div>
-                        {% set queue_ns.previous_job_name = item_job_name %}
+                        {% set queue_ns.previous_group = changeover_group %}
                     {% else %}
                         <div class="empty-text">No queued jobs.</div>
                     {% endfor %}

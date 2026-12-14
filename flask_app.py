@@ -1789,9 +1789,12 @@ def pod_extra_time_progress(year, month):
     )
 
 
+def _cnc_job_name_key(job_name):
+    return re.sub(r"[^a-z0-9]+", "", (job_name or "").lower())
+
+
 def cnc_is_colour_offcut(job_name):
-    compact = re.sub(r"[^a-z0-9]+", "", (job_name or "").lower())
-    return compact in {"colouroffcut", "colouroffcuts", "coloroffcut", "coloroffcuts"}
+    return _cnc_job_name_key(job_name) in {"colouroffcut", "colouroffcuts", "coloroffcut", "coloroffcuts"}
 
 
 @app.template_filter('cnc_job_quantity')
@@ -2710,6 +2713,11 @@ CNC_MACHINE_NUMBERS = [1, 2, 3, 4]
 CNC_STATUS_QUEUED = "queued"
 CNC_STATUS_COMPLETED = "completed"
 CNC_QUEUE_LOW_NOTIFY_THRESHOLD = 3
+CNC_COLOUR_OFFCUT_JOB = "colour off cut"
+CNC_LITE_POD_SIDES_JOB = "7ft Lite - Pod Sides"
+CNC_LITE_POD_SIDES_OTHER_JOB = CNC_LITE_POD_SIDES_JOB + " Other"
+CNC_LITE_POD_SIDES_KEY = _cnc_job_name_key(CNC_LITE_POD_SIDES_JOB)
+CNC_LITE_POD_SIDES_OTHER_KEY = _cnc_job_name_key(CNC_LITE_POD_SIDES_OTHER_JOB)
 
 
 def ensure_cnc_tables():
@@ -2780,25 +2788,47 @@ def cnc_needs_colour_offcut(job_name):
     return bool(re.fullmatch(r"[67]\s*ft champ(?:ion)? colou?rs? sides", normalized))
 
 
-def _cnc_colour_offcut_job():
-    candidates = CncJob.query.filter(CncJob.name.ilike('%off%')).order_by(CncJob.id.asc()).all()
+@app.template_filter('cnc_changeover_group')
+def cnc_changeover_group(job_name):
+    if _cnc_job_name_key(job_name) in {CNC_LITE_POD_SIDES_KEY, CNC_LITE_POD_SIDES_OTHER_KEY}:
+        return CNC_LITE_POD_SIDES_KEY
+    return job_name.lower()
+
+
+def _cnc_companion_name(job_name):
+    if cnc_needs_colour_offcut(job_name):
+        return CNC_COLOUR_OFFCUT_JOB
+    if _cnc_job_name_key(job_name) == CNC_LITE_POD_SIDES_KEY:
+        return CNC_LITE_POD_SIDES_OTHER_JOB
+    return None
+
+
+def _cnc_matches_companion(companion_name, job_name):
+    if companion_name == CNC_COLOUR_OFFCUT_JOB:
+        return cnc_is_colour_offcut(job_name)
+    return _cnc_job_name_key(companion_name) == _cnc_job_name_key(job_name)
+
+
+def _cnc_companion_job(companion_name):
+    search = '%off%' if companion_name == CNC_COLOUR_OFFCUT_JOB else '%7%'
+    candidates = CncJob.query.filter(CncJob.name.ilike(search)).order_by(CncJob.id.asc()).all()
     for job in candidates:
-        if cnc_is_colour_offcut(job.name):
+        if _cnc_matches_companion(companion_name, job.name):
             return job
-    job = CncJob(name="colour off cut", quantity=1)
+    job = CncJob(name=companion_name, quantity=1)
     db.session.add(job)
     db.session.flush()
     return job
 
 
 def _cnc_new_queue_items(jobs, machine_number, start_position=0):
-    """Add companions directly after sides jobs, reusing explicitly copied offcuts."""
+    """Add companions directly after sides jobs, including when copying jobs."""
     expanded = []
     for index, job in enumerate(jobs):
         expanded.append(job)
-        has_next_offcut = index + 1 < len(jobs) and cnc_is_colour_offcut(jobs[index + 1].name)
-        if cnc_needs_colour_offcut(job.name) and not has_next_offcut:
-            expanded.append(_cnc_colour_offcut_job())
+        companion_name = _cnc_companion_name(job.name)
+        if companion_name and (index + 1 == len(jobs) or not _cnc_matches_companion(companion_name, jobs[index + 1].name)):
+            expanded.append(_cnc_companion_job(companion_name))
     items = [CncQueueItem(
         job_id=job.id, machine_number=machine_number,
         position=start_position + index, status=CNC_STATUS_QUEUED,
@@ -2842,7 +2872,7 @@ def _cnc_repair_existing_colour_offcuts():
                 if parent.id not in companions:
                     companion = next(spare_offcuts, None)
                     if companion is None:
-                        companion = _cnc_new_queue_items([_cnc_colour_offcut_job()], machine)[0]
+                        companion = _cnc_new_queue_items([_cnc_companion_job(CNC_COLOUR_OFFCUT_JOB)], machine)[0]
                     companions[parent.id] = companion
             used_offcut_ids = {item.id for item in companions.values() if item.id is not None}
             ordered = []
@@ -16371,8 +16401,11 @@ def api_cnc_queue_add():
     if machine_number not in CNC_MACHINE_NUMBERS:
         return jsonify({"success": False, "error": "Machine must be between 1 and 4."}), 400
 
+    # Reserve positions for the whole pair before a concurrent add can read the queue.
+    db.session.execute(text('BEGIN IMMEDIATE'))
     job = CncJob.query.get(job_id)
     if not job:
+        db.session.rollback()
         return jsonify({"success": False, "error": "Job not found."}), 404
 
     next_position = (
@@ -16514,6 +16547,7 @@ def api_cnc_bulk_copy_queue_items():
     if not machine_numbers:
         return jsonify({"success": False, "error": "Select at least one CNC machine to copy to."}), 400
 
+    db.session.execute(text('BEGIN IMMEDIATE'))
     selected_items = (
         CncQueueItem.query
         .options(joinedload(CncQueueItem.job))
@@ -16522,6 +16556,7 @@ def api_cnc_bulk_copy_queue_items():
         .all()
     )
     if not selected_items:
+        db.session.rollback()
         return jsonify({"success": False, "error": "Selected queue items not found."}), 404
 
     created_count = 0
@@ -16559,6 +16594,7 @@ def api_cnc_bulk_duplicate_same_queue_items():
     if not item_ids:
         return jsonify({"success": False, "error": "No queue items selected."}), 400
 
+    db.session.execute(text('BEGIN IMMEDIATE'))
     selected_items = (
         CncQueueItem.query
         .filter(CncQueueItem.id.in_(item_ids), CncQueueItem.status == CNC_STATUS_QUEUED)
@@ -16566,6 +16602,7 @@ def api_cnc_bulk_duplicate_same_queue_items():
         .all()
     )
     if not selected_items:
+        db.session.rollback()
         return jsonify({"success": False, "error": "Selected queue items not found."}), 404
 
     created_count = 0
@@ -16590,10 +16627,11 @@ def api_cnc_bulk_duplicate_same_queue_items():
                 continue
             jobs = [machine_item.job]
             # Retain the original pair together and duplicate the pair once,
-            # even when both the sides row and its offcut row were selected.
-            if (cnc_needs_colour_offcut(machine_item.job.name)
+            # even when both rows were selected.
+            companion_name = _cnc_companion_name(machine_item.job.name)
+            if (companion_name
                     and index < len(machine_items)
-                    and cnc_is_colour_offcut(machine_items[index].job.name)):
+                    and _cnc_matches_companion(companion_name, machine_items[index].job.name)):
                 companion = machine_items[index]
                 reordered_items.append(companion)
                 jobs.append(companion.job)

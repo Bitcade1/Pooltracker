@@ -758,10 +758,10 @@
                         </div>
                     {% endif %}
                     <div class="queue-list">
-                        {% set queue_ns = namespace(previous_job_name='') %}
+                        {% set queue_ns = namespace(previous_group='') %}
                         {% for item in queues[machine] %}
-                            {% set item_job_name = item.job.name|lower %}
-                            {% set is_changeover = queue_ns.previous_job_name and queue_ns.previous_job_name != item_job_name %}
+                            {% set changeover_group = item.job.name|cnc_changeover_group %}
+                            {% set is_changeover = queue_ns.previous_group and queue_ns.previous_group != changeover_group %}
                             {% if is_changeover %}
                                 <div class="queue-change-divider">Change job here</div>
                             {% endif %}
@@ -783,7 +783,7 @@
                                 <div class="job-name">{{ item.job.name }}</div>
                                 <div class="job-meta">Queue #{{ item.position }}</div>
                             </article>
-                            {% set queue_ns.previous_job_name = item_job_name %}
+                            {% set queue_ns.previous_group = changeover_group %}
                         {% else %}
                             <p class="empty-text">Queue is empty.</p>
                         {% endfor %}

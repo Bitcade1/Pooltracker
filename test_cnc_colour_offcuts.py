@@ -128,6 +128,42 @@ class CncColourOffcutTests(unittest.TestCase):
         self.assertEqual(1, response.json['created_items'])
         self.assertEqual([sides.name, 'colour off cut', 'colour off cut'], self.names())
 
+    def test_lite_pod_sides_adds_other_on_the_same_machine_and_reuses_the_file(self):
+        sides = self.job('7ft Lite - Pod Sides')
+        other_name = '7ft Lite - Pod Sides Other'
+        for _ in range(2):
+            self.assertEqual(2, self.post('add', job_id=sides.id, machine_number=2).json['created_items'])
+        self.assertEqual([sides.name, other_name] * 2, self.names(2))
+        self.assertEqual([1, 2, 3, 4], [item.position for item in self.queued(2)])
+        other_file = tracker.CncJob.query.filter_by(name=other_name).one()
+        self.assertEqual(1, self.post('add', job_id=other_file.id, machine_number=3).json['created_items'])
+        self.assertEqual([other_name], self.names(3))
+
+    def test_copying_and_duplicating_the_lite_pod_sides_pair_adds_one_pair(self):
+        sides = self.job('7ft Lite - Pod Sides')
+        other = self.job('7FT LITE - POD SIDES OTHER')
+        self.post('add', job_id=sides.id, machine_number=1)
+        pair = self.queued()
+        self.assertEqual(other.id, pair[1].job_id)
+        item_ids = [item.id for item in pair]
+        self.assertEqual(2, self.post('bulk_copy', item_ids=item_ids, machine_numbers=[2]).json['created_items'])
+        self.assertEqual([sides.name, other.name], self.names(2))
+        self.assertEqual(4, self.post('bulk_duplicate_same_queue', item_ids=item_ids, copies=2).json['created_items'])
+        self.assertEqual([sides.name, other.name] * 3, self.names())
+
+    def test_queue_views_skip_changeover_within_the_lite_pod_sides_pair(self):
+        sides = self.job('7ft Lite - Pod Sides')
+        unrelated = self.job('6ft Lite - Pod Sides')
+        for job in (sides, sides, unrelated):
+            self.post('add', job_id=job.id, machine_number=1)
+
+        for path in ('/cnc_queue_manager', '/cnc_dashboard'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(200, response.status_code)
+                self.assertEqual(1, response.data.count(b'>Change job here</div>'))
+                self.assertEqual(1, response.data.count(b'>New job<'))
+
     def test_offcut_completion_credits_quarter_without_consuming_a_new_sheet(self):
         offcut = self.job('colour off cut')
         tracker.db.session.add(tracker.MDFInventory(plain_mdf=10, black_mdf=20, plain_mdf_36=30))
