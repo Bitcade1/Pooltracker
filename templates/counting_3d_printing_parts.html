@@ -1,388 +1,202 @@
+{% from '_tracker_ui.html' import brand, icon %}
+{% set groups = [
+    ('3D Printed Parts', 'stock', printed_parts),
+    ('Carpet & Felt', 'batches', carpet_felt_parts),
+    ('Laminate', 'overview', laminate_parts)
+] %}
+{% set page_url = url_for('counting_3d_printing_parts') %}
+{% set saved = quick_add_amounts.get(selected_part, '') %}
+
+{% macro part_fields(action) -%}
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="part" class="selected-part-field" value="{{ selected_part }}">
+{%- endmacro %}
+
+{% macro status_class(value) -%}
+    {{ 'short' if 'left to make' in value else 'good' }}
+{%- endmacro %}
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Counting 3D Printing Parts</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-    <style>
-        .printing-container { max-width: 950px; }
-        .printing-layout { text-align: left; }
-        .panel { background: #ffffff; border: 1px solid #e7e7ee; border-radius: 10px; padding: 16px; }
-        .panel + .panel { margin-top: 14px; }
-        .inventory-panel { background: #f7f7fb; border-color: #dfe3eb; }
-        .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
-        .stat { background: #f7f7fb; border: 1px solid #e7e7ee; border-radius: 10px; padding: 12px; }
-        .stat-label { font-size: 0.9em; color: #555; margin-bottom: 6px; }
-        .stat-value { font-size: 1.4em; font-weight: bold; color: #111; }
-        .status-good { color: #1b7f2a; }
-        .status-bad { color: #b00020; }
-
-        .actions-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        .quick-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
-        .quick-add-settings { border-top: 1px solid #e7e7ee; padding-top: 16px; }
-        .quick-add-settings input { width: 150px; max-width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 1em; box-sizing: border-box; }
-        .quick-add-help { margin: 0; color: #555; font-size: 0.9em; }
-        .quick-buttons [hidden] { display: none; }
-        .btn { padding: 12px 14px; border-radius: 8px; border: none; cursor: pointer; }
-        .btn-primary { background-color: #007bff; color: #fff; }
-        .btn-primary:hover { background-color: #0056b3; }
-        .btn-success { background-color: #28a745; color: #fff; }
-        .btn-success:hover { background-color: #1f8a38; }
-        .btn-danger { background-color: #c62828; color: #fff; }
-        .btn-danger:hover { background-color: #a61f1f; }
-
-        .menu-link { margin-top: 18px; }
-        .log-section { margin-top: 20px; }
-        .log-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95em; }
-        .inventory-table { table-layout: fixed; }
-        .inventory-table col.col-part { width: 50%; }
-        .inventory-table col.col-stock { width: 20%; }
-        .inventory-table col.col-status { width: 30%; }
-        .inventory-table th, .inventory-table td { text-align: center; }
-        .log-table th, .log-table td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
-        .log-table th { font-weight: bold; background: #f7f7f7; }
-        .log-table .part-name-cell { font-size: 1.05em; font-weight: 600; }
-        .section-title { margin: 0 0 8px 0; font-size: 1.8em; font-weight: 700; color: #222; }
-        .delta-add { color: #1b7f2a; font-weight: bold; }
-        .delta-remove { color: #b00020; font-weight: bold; }
-        .delta-none { color: #666; font-weight: bold; }
-
-        @media (max-width: 720px) {
-            .form-row, .stat-row { grid-template-columns: 1fr; }
-        }
-    </style>
-    <script>
-        const counts = {{ parts_counts|tojson }};
-        const statusMap = {{ parts_status|tojson }};
-        const initialSelection = {{ selected_part|tojson }};
-        const quickAddAmounts = {{ quick_add_amounts|tojson }};
-
-        function updateUrlSelected(selectedPart) {
-            try {
-                const url = new URL(window.location.href);
-                url.searchParams.set("selected", selectedPart);
-                window.history.replaceState({}, "", url);
-            } catch (e) {
-                // ignore
-            }
-        }
-
-        function syncSelectedPartFields() {
-            const selectedPart = document.getElementById("part_select").value;
-            document.querySelectorAll(".selected-part-field").forEach((el) => {
-                el.value = selectedPart;
-            });
-            updateUrlSelected(selectedPart);
-        }
-
-        function updatePartDisplay() {
-            const selectedPart = document.getElementById("part_select").value;
-            const countDisplay = document.getElementById("count-display");
-            const statusDisplay = document.getElementById("status-display");
-            const statusText = statusMap[selectedPart] || "";
-
-            countDisplay.innerText = counts[selectedPart] || 0;
-            statusDisplay.innerText = statusText;
-            statusDisplay.classList.remove("status-good", "status-bad");
-            if (statusText.includes("left to make")) {
-                statusDisplay.classList.add("status-bad");
-            } else {
-                statusDisplay.classList.add("status-good");
-            }
-
-            const savedAmount = quickAddAmounts[selectedPart];
-            const savedButton = document.getElementById("saved-quick-add");
-            savedButton.hidden = savedAmount === undefined;
-            savedButton.textContent = savedAmount === undefined ? "" : `Add +${savedAmount} (saved)`;
-            document.getElementById("saved_quick_amount").value = savedAmount === undefined ? "" : savedAmount;
-            document.getElementById("quick-add-part-name").textContent = selectedPart;
-        }
-
-        function toggleSection(sectionId, buttonId) {
-            const section = document.getElementById(sectionId);
-            const button = document.getElementById(buttonId);
-            if (!section || !button) {
-                return;
-            }
-            const isHidden = section.style.display === "none";
-            section.style.display = isHidden ? "block" : "none";
-            button.innerText = isHidden ? "Hide Log" : "Show Log";
-        }
-
-        function initializePartsForm() {
-            const select = document.getElementById("part_select");
-            if (select && initialSelection) {
-                select.value = initialSelection;
-            }
-            syncSelectedPartFields();
-            updatePartDisplay();
-        }
-    </script>
+    <title>Counting 3D Printed Parts - Pool Table Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tracker-ui.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='printed-parts.css') }}">
+    <script src="{{ url_for('static', filename='printed-parts.js') }}" defer></script>
 </head>
-<body onload="initializePartsForm()">
-    <div class="container printing-container">
-        <h1>Counting 3D Printing Parts</h1>
+<body>
+    <header class="tracker-nav">
+        <div class="tracker-width">
+            {{ brand() }}
+            <a class="home-link" href="{{ url_for('home') }}">{{ icon('home') }}Main Menu</a>
+        </div>
+    </header>
+    <main class="tracker-width">
+        <h1>Counting 3D Printed Parts</h1>
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+            <p class="flash {{ category }}" role="status">{{ message }}</p>
+        {% endfor %}
 
-        <!-- Flash Messages for Success and Error Notifications -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-messages">
-                    {% for category, message in messages %}
-                        <p class="flash {{ category }}">{{ message }}</p>
+        <section class="card selection" aria-label="Selected part">
+            <div class="part-picker">
+                <img src="{{ url_for('static', filename='printer.svg') }}" width="116" height="100" alt="">
+                <div>
+                    <label for="part_select">Select part</label>
+                    <select id="part_select" disabled>
+                        {% for name, symbol, parts in groups %}
+                            <optgroup label="{{ name }}">
+                                {% for part in parts %}
+                                    <option value="{{ part }}" data-count="{{ parts_counts[part] }}"
+                                            data-status="{{ parts_status[part] }}" data-level="{{ status_class(parts_status[part]) }}"
+                                            data-quick-add="{{ quick_add_amounts.get(part, '') }}"
+                                            {% if part == selected_part %}selected{% endif %}>{{ part }}</option>
+                                {% endfor %}
+                            </optgroup>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="stock-stats" aria-live="polite" aria-atomic="true">
+                <div>
+                    <span class="stat-label">Current stock</span>
+                    <strong id="count-display">{{ parts_counts[selected_part] }}</strong>
+                </div>
+                <div>
+                    <span class="stat-label">Monthly target status</span>
+                    <span id="status-display" class="status {{ status_class(parts_status[selected_part]) }}">{{ parts_status[selected_part] }}</span>
+                </div>
+            </div>
+        </section>
+
+        <div class="actions">
+            <section class="card action-card">
+                <h2><span class="sign" aria-hidden="true">+</span>Quick Add</h2>
+                <form method="post" action="{{ page_url }}" class="quick-buttons">
+                    {{ part_fields('quick_add') }}
+                    {% for n in (1, 5, 10) %}
+                        <button type="submit" name="quick_amount" value="{{ n }}">Add +{{ n }}</button>
                     {% endfor %}
+                    <button type="submit" id="saved-quick-add" name="use_saved_amount" value="1" {% if not saved %}hidden{% endif %}>Add +{{ saved }} (saved)</button>
+                </form>
+                <form method="post" action="{{ page_url }}" class="custom-form">
+                    {{ part_fields('bulk') }}
+                    <label for="amount">Adjust stock <span>Positive to add, negative to remove</span></label>
+                    <div class="input-row">
+                        <input type="number" name="amount" id="amount" placeholder="e.g. 25 or -3" required>
+                        <button type="submit">Apply Adjustment</button>
+                    </div>
+                </form>
+            </section>
+            <section class="card action-card reject">
+                <h2><span class="sign" aria-hidden="true">&minus;</span>Quick Reject</h2>
+                <form method="post" action="{{ page_url }}" class="quick-buttons">
+                    {{ part_fields('reject') }}
+                    {% for n in (1, 5, 10) %}
+                        <button type="submit" name="reject_amount" value="{{ n }}">Reject -{{ n }}</button>
+                    {% endfor %}
+                </form>
+                <form method="post" action="{{ page_url }}" class="custom-form">
+                    {{ part_fields('reject') }}
+                    <label for="reject_amount">Reject parts <span>Enter the number to reject</span></label>
+                    <div class="input-row">
+                        <input type="number" name="reject_amount" id="reject_amount" min="1" value="1" required>
+                        <button type="submit">Reject</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <details class="card preset">
+            <summary>
+                <span class="symbol">{{ icon('admin') }}</span>
+                <span>Saved Quick Add <span id="quick-add-part-name">{{ selected_part }}</span></span>
+                <span class="badge" id="preset-value">{{ '+' ~ saved if saved else 'Not set' }}</span>
+            </summary>
+            <form method="post" action="{{ page_url }}">
+                {{ part_fields('save_quick_add') }}
+                <label for="saved_quick_amount">Quick-add amount</label>
+                <div class="input-row">
+                    <input type="number" name="saved_quick_amount" id="saved_quick_amount" min="1" max="2147483647"
+                           value="{{ saved }}" placeholder="e.g. 24" aria-describedby="quick-add-help" required>
+                    <button type="submit">Save Quick Add</button>
                 </div>
-            {% endif %}
-        {% endwith %}
+                <p id="quick-add-help">This saves a shortcut for the selected part across all devices. Stock stays unchanged.</p>
+            </form>
+        </details>
 
-        <div class="printing-layout">
-            <div class="panel inventory-panel">
-                <div class="form-row">
-                    <div>
-                        <label for="part_select">Select Part:</label>
-                        <select id="part_select" onchange="syncSelectedPartFields(); updatePartDisplay();" required>
-                            <optgroup label="3D Printed Parts">
-                                {% for part in printed_parts %}
-                                    <option value="{{ part }}" {% if part == selected_part %}selected{% endif %}>{{ part }}</option>
-                                {% endfor %}
-                            </optgroup>
-                            <optgroup label="Carpet & Felt">
-                                {% for part in carpet_felt_parts %}
-                                    <option value="{{ part }}" {% if part == selected_part %}selected{% endif %}>{{ part }}</option>
-                                {% endfor %}
-                            </optgroup>
-                            <optgroup label="Laminate">
-                                {% for part in laminate_parts %}
-                                    <option value="{{ part }}" {% if part == selected_part %}selected{% endif %}>{{ part }}</option>
-                                {% endfor %}
-                            </optgroup>
-                        </select>
-                    </div>
-                    <div class="stat-row">
-                        <div class="stat">
-                            <div class="stat-label">Current Stock</div>
-                            <div class="stat-value"><span id="count-display">0</span></div>
-                        </div>
-                        <div class="stat">
-                            <div class="stat-label">Status</div>
-                            <div class="stat-value"><span id="status-display"></span></div>
-                        </div>
-                    </div>
-                </div>
+        <section aria-labelledby="inventory-title">
+            <div class="inventory-head">
+                <h2 id="inventory-title">Inventory</h2>
+                <label class="search" hidden>
+                    {{ icon('search') }}
+                    <input type="search" id="part-search" aria-label="Search parts" placeholder="Search parts..." autocomplete="off">
+                </label>
             </div>
-
-            <div class="panel">
-                <h2 style="margin: 0 0 10px 0;">Quick Add</h2>
-                <form method="POST" action="{{ url_for('counting_3d_printing_parts') }}">
-                    <input type="hidden" name="action" value="quick_add">
-                    <input type="hidden" name="part" class="selected-part-field" value="{{ selected_part }}">
-                    <div class="quick-buttons">
-                        <button type="submit" class="btn btn-success" name="quick_amount" value="1">Add +1</button>
-                        <button type="submit" class="btn btn-success" name="quick_amount" value="5">Add +5</button>
-                        <button type="submit" class="btn btn-success" name="quick_amount" value="10">Add +10</button>
-                        <button type="submit" class="btn btn-success" id="saved-quick-add" name="use_saved_amount" value="1" {% if selected_part not in quick_add_amounts %}hidden{% endif %}>Add +{{ quick_add_amounts.get(selected_part, '') }} (saved)</button>
-                    </div>
-                </form>
-                <form method="POST" action="{{ url_for('counting_3d_printing_parts') }}" class="quick-add-settings">
-                    <input type="hidden" name="action" value="save_quick_add">
-                    <input type="hidden" name="part" class="selected-part-field" value="{{ selected_part }}">
-                    <label for="saved_quick_amount">Quick-add amount for <span id="quick-add-part-name">{{ selected_part }}</span>:</label>
-                    <div class="actions-row">
-                        <input type="number" name="saved_quick_amount" id="saved_quick_amount" min="1" max="2147483647" step="1" value="{{ quick_add_amounts.get(selected_part, '') }}" placeholder="e.g. 24" aria-describedby="quick-add-help" required>
-                        <button type="submit" class="btn btn-primary">Save Quick Add</button>
-                    </div>
-                    <p class="quick-add-help" id="quick-add-help">Saved separately for each part and shared across devices. Saving does not add stock.</p>
-                </form>
-            </div>
-
-            <div class="panel">
-                <h2 style="margin: 0 0 10px 0;">Quick Reject</h2>
-                <form method="POST" action="{{ url_for('counting_3d_printing_parts') }}">
-                    <input type="hidden" name="action" value="reject">
-                    <input type="hidden" name="part" class="selected-part-field" value="{{ selected_part }}">
-                    <div class="quick-buttons">
-                        <button type="submit" class="btn btn-danger" name="reject_amount" value="1">Reject -1</button>
-                        <button type="submit" class="btn btn-danger" name="reject_amount" value="5">Reject -5</button>
-                        <button type="submit" class="btn btn-danger" name="reject_amount" value="10">Reject -10</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="panel">
-                <h2 style="margin: 0 0 10px 0;">Adjust Stock</h2>
-                <form method="POST" action="{{ url_for('counting_3d_printing_parts') }}">
-                    <input type="hidden" name="action" value="bulk">
-                    <input type="hidden" name="part" class="selected-part-field" value="{{ selected_part }}">
-                    <label for="amount">Bulk Adjustment (positive to add, negative to reduce):</label>
-                    <input type="number" name="amount" id="amount" placeholder="e.g. 25 or -3" required>
-                    <div class="actions-row">
-                        <button type="submit" class="btn btn-primary">Apply Adjustment</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="panel">
-                <h2 style="margin: 0 0 10px 0;">Reject Parts</h2>
-                <form method="POST" action="{{ url_for('counting_3d_printing_parts') }}">
-                    <input type="hidden" name="action" value="reject">
-                    <input type="hidden" name="part" class="selected-part-field" value="{{ selected_part }}">
-                    <label for="reject_amount">Reject Amount:</label>
-                    <input type="number" name="reject_amount" id="reject_amount" min="1" value="1" required>
-                    <div class="actions-row">
-                        <button type="submit" class="btn btn-danger">Reject</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="panel inventory-panel">
-                <h3 class="section-title">3D Printed Parts</h3>
-                <table class="log-table inventory-table">
-                    <colgroup>
-                        <col class="col-part">
-                        <col class="col-stock">
-                        <col class="col-status">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>Part</th>
-                            <th>Current Stock</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for part in printed_parts %}
-                        {% set status_value = parts_status.get(part, 'N/A') %}
-                        <tr>
-                            <td class="part-name-cell">{{ part }}</td>
-                            <td>{{ parts_counts.get(part, 0) }}</td>
-                            <td>
-                                {% if 'extras' in status_value %}
-                                    <span class="delta-add">{{ status_value }}</span>
-                                {% else %}
-                                    <span class="delta-remove">{{ status_value }}</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-
-                <h3 class="section-title" style="margin-top: 16px;">Carpet & Felt</h3>
-                <table class="log-table inventory-table">
-                    <colgroup>
-                        <col class="col-part">
-                        <col class="col-stock">
-                        <col class="col-status">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>Part</th>
-                            <th>Current Stock</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for part in carpet_felt_parts %}
-                        {% set status_value = parts_status.get(part, 'N/A') %}
-                        <tr>
-                            <td class="part-name-cell">{{ part }}</td>
-                            <td>{{ parts_counts.get(part, 0) }}</td>
-                            <td>
-                                {% if 'extras' in status_value %}
-                                    <span class="delta-add">{{ status_value }}</span>
-                                {% else %}
-                                    <span class="delta-remove">{{ status_value }}</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-
-                <h3 class="section-title" style="margin-top: 16px;">Laminate</h3>
-                <table class="log-table inventory-table">
-                    <colgroup>
-                        <col class="col-part">
-                        <col class="col-stock">
-                        <col class="col-status">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>Part</th>
-                            <th>Current Stock</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for part in laminate_parts %}
-                        {% set status_value = parts_status.get(part, 'N/A') %}
-                        <tr>
-                            <td class="part-name-cell">{{ part }}</td>
-                            <td>{{ parts_counts.get(part, 0) }}</td>
-                            <td>
-                                {% if 'extras' in status_value %}
-                                    <span class="delta-add">{{ status_value }}</span>
-                                {% else %}
-                                    <span class="delta-remove">{{ status_value }}</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="panel log-section">
-                <div class="panel-header">
-                    <h2 style="margin: 0;">Log</h2>
-                    <button type="button" class="btn btn-primary" id="parts-log-toggle" onclick="toggleSection('parts-log-content', 'parts-log-toggle')">Show Log</button>
-                </div>
-                <div id="parts-log-content" style="margin-top: 10px; display: none;">
-                    {% if parts_log and parts_log|length > 0 %}
-                        <table class="log-table">
-                            <thead>
-                                <tr>
-                                    <th>When</th>
-                                    <th>Part</th>
-                                    <th>Change</th>
-                                    <th>New Stock</th>
-                                </tr>
-                            </thead>
+            <div class="card inventory">
+                {% for name, symbol, parts in groups %}
+                    <details class="part-group {{ symbol }}">
+                        <summary>
+                            <span class="symbol">{{ icon(symbol) }}</span>
+                            <span>{{ name }}</span>
+                            <span class="badge">{{ parts|length }} parts</span>
+                        </summary>
+                        <table aria-label="{{ name }}">
+                            <thead><tr><th>Part</th><th>Stock</th><th>Monthly status</th></tr></thead>
                             <tbody>
-                                {% for entry in parts_log %}
+                                {% for part in parts %}
                                     <tr>
-                                        <td>
-                                            {{ entry.date.strftime('%d/%m/%Y') }}
-                                            {{ entry.time.strftime('%H:%M') }}
-                                        </td>
-                                        <td>{{ entry.part_name }}</td>
-                                        <td>
-                                            {% if entry.delta > 0 %}
-                                                <span class="delta-add">Added +{{ entry.delta }}</span>
-                                            {% elif entry.delta < 0 %}
-                                                <span class="delta-remove">Removed -{{ entry.delta|abs }}</span>
-                                            {% else %}
-                                                <span class="delta-none">0</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ entry.new_count }}</td>
+                                        <th scope="row">
+                                            <a class="part-link" data-part="{{ part }}" href="{{ url_for('counting_3d_printing_parts', selected=part) }}"
+                                               {% if part == selected_part %}aria-current="true"{% endif %}>{{ part }} {{ icon('arrow') }}</a>
+                                        </th>
+                                        <td>{{ parts_counts[part] }}</td>
+                                        <td><span class="status {{ status_class(parts_status[part]) }}">{{ parts_status[part] }}</span></td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
-                    {% else %}
-                        <p>No 3D printing part changes logged yet.</p>
-                    {% endif %}
-                </div>
+                    </details>
+                {% endfor %}
+                <p class="empty" id="no-results" role="status" hidden>No matching parts. Try another search.</p>
             </div>
-        </div>
+        </section>
 
-        <!-- Link Back to Main Menu -->
-        <div class="menu-link">
-            <a href="{{ url_for('home') }}" class="menu-button">Back to Main Menu</a>
-        </div>
-    </div>
+        <section class="card log">
+            <button type="button" id="parts-log-toggle" aria-controls="parts-log-content" aria-expanded="false">
+                <span class="symbol">{{ icon('history') }}</span>
+                <span>Stock Change Log</span>
+                <span class="badge">{{ parts_log|length }} {{ 'entry' if parts_log|length == 1 else 'entries' }}</span>
+            </button>
+            <div id="parts-log-content" style="margin-top: 10px; display: none;">
+                {% if parts_log %}
+                    <table aria-label="Recent stock changes">
+                        <thead><tr><th>When</th><th>Part</th><th>Change</th><th>New stock</th></tr></thead>
+                        <tbody>
+                            {% for entry in parts_log %}
+                                <tr>
+                                    <td>{{ entry.date.strftime('%d/%m/%Y') }} {{ entry.time.strftime('%H:%M') }}</td>
+                                    <th scope="row">{{ entry.part_name }}</th>
+                                    <td>
+                                        {% if entry.delta > 0 %}
+                                            <span class="good">Added +{{ entry.delta }}</span>
+                                        {% elif entry.delta < 0 %}
+                                            <span class="removed">Removed -{{ entry.delta|abs }}</span>
+                                        {% else %}
+                                            0
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ entry.new_count }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p class="empty">No part changes logged yet.</p>
+                {% endif %}
+            </div>
+        </section>
+    </main>
 </body>
 </html>

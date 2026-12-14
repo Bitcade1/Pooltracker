@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 112" fill="none" stroke-linejoin="round">
+  <path fill="#deebf5" d="M3 84 61 59l68 22-57 30z"/>
+  <!-- Printer base and build plate -->
+  <path fill="#173953" d="m12 72 51-22 57 18v14l-51 24-57-20z"/>
+  <path fill="#365e7d" d="m12 72 57 20v14l-57-20z"/>
+  <path fill="#6490ae" d="m12 72 51-22 57 18-51 24z"/>
+  <path fill="#153551" d="m39 85 20 7v7l-20-7z"/>
+  <path stroke="#64e1ce" stroke-width="3" d="m42 89 12 4"/>
+  <circle cx="29" cy="85" r="2.5" fill="#69e2d1"/>
+  <path fill="#244e68" d="m23 70 42-18 44 14v4L67 89 23 74z"/>
+  <path fill="#c4dcea" d="m23 70 42-18 44 14-42 19z"/>
+  <!-- Uprights and gantry -->
+  <path fill="#204462" d="M20 68V10l9-4 66 21v52l-9 4-7-2V32L36 18v48l-9 4z"/>
+  <path fill="#719db6" d="m20 10 9-4 66 21-9 4z"/>
+  <path fill="#477696" d="M20 10 86 31v52l-7-2V37L27 20v50l-7-2z"/>
+  <path stroke="#9dbed4" stroke-width="2" d="M24 25v39m59-24v37"/>
+  <path fill="#16344f" d="m18 27 67 21v7L18 34z"/>
+  <path stroke="#8cb5cf" stroke-width="2" d="m19 30 65 21"/>
+  <!-- Printed layers -->
+  <path fill="#087f7d" d="m42 64 20-9 19 6v11l-20 9-19-6z"/>
+  <path fill="#16aa9a" d="m42 64 19 6v11l-19-6z"/>
+  <path fill="#76e7d6" d="m42 64 20-9 19 6-20 9z"/>
+  <path stroke="#a7f8e7" opacity=".6" d="m42 68 19 6 20-9M42 72l19 6 20-9"/>
+  <!-- Extruder and filament -->
+  <path stroke="#16aa9a" stroke-width="2.6" d="M55 34V14C55 1 91-2 103 16"/>
+  <path fill="#19354f" d="m44 31 10-5 20 6v17l-10 5-20-6z"/>
+  <path fill="#40cbb8" d="m44 31 20 6v17l-20-6z"/>
+  <path fill="#8ce9d8" d="m44 31 10-5 20 6-10 5z"/>
+  <path stroke="#146569" stroke-width="2" d="m49 38 10 3m-10 1 10 3m-10 1 10 3"/>
+  <path fill="#173953" d="m55 52 11 3-5 6-4-1z"/>
+  <path stroke="#12ac95" stroke-width="2" d="M59 60v4"/>
+  <ellipse cx="108" cy="26" rx="12" ry="15" fill="#224860"/>
+  <ellipse cx="104" cy="28" rx="11" ry="15" fill="#19ab9c"/>
+  <ellipse cx="100" cy="30" rx="10" ry="14" fill="#477696"/>
+  <ellipse cx="100" cy="30" rx="5" ry="7" fill="#183c58"/>
+</svg>
