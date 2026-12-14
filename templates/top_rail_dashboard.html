@@ -672,11 +672,15 @@
         .deficit-entry span:last-child { grid-column: 1 / -1; }
     }
 
-    @media (min-width: 960px) and (max-width: 1100px) {
+    @media (min-width: 960px) and (max-width: 1100px) and (max-height: 800px) {
+        .dashboard-wrapper { --space: 4px; }
+        .dashboard-body { grid-template-columns: 52fr 48fr; }
         .part-card .part-stock { grid-row: 1; }
         .part-card .part-footnote { grid-column: 1 / -1; }
         .part-card { padding: 2px 4px; gap: 1px 4px; }
-        .bonus-worker { font-size: 14px; gap: 4px; }
+        .bonus-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+        .bonus-worker { font-size: 14px; gap: 4px; flex-wrap: wrap; }
+        .bonus-panel, .panel { padding: 3px 5px; gap: 3px; }
         .stat-card.summary-card .stat-value { font-size: 6vh; }
         .stat-card.average-time .stat-value { font-size: 7vh; }
     }
