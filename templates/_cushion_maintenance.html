@@ -1,0 +1,218 @@
+<style>
+    .maintenance summary::after {
+        content: "+";
+        color: #1d4ed8;
+    }
+    .maintenance details[open] > summary::after,
+    .maintenance[open] > summary::after {
+        content: "-";
+    }
+    .maintenance p {
+        color: #475569;
+        margin: 0;
+        line-height: 1.45;
+    }
+    .maintenance form {
+        margin: 0;
+        gap: 12px;
+    }
+    .maintenance-tables {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+        gap: 14px;
+        align-items: start;
+    }
+    .maintenance table {
+        margin: 0;
+        min-width: 0;
+        table-layout: fixed;
+        font-variant-numeric: tabular-nums;
+    }
+    .maintenance th, .maintenance td {
+        white-space: normal;
+        padding: 6px;
+        font-size: 0.95rem;
+    }
+    .maintenance-tables th:first-child {
+        width: 45%;
+    }
+    .maintenance-tables th:last-child {
+        width: 22%;
+    }
+    .maintenance-tables td:first-child {
+        padding: 0;
+    }
+    .maintenance-tables label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 8px;
+        width: auto;
+        cursor: pointer;
+    }
+    .maintenance input[type="checkbox"] {
+        margin: 0;
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        accent-color: #1d4ed8;
+    }
+    .maintenance-tables tr:has(:checked) {
+        background: #dbeafe;
+    }
+    .maintenance-controls {
+        display: flex;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .maintenance-controls label {
+        display: grid;
+        gap: 5px;
+    }
+    .maintenance-controls input {
+        font: inherit;
+        padding: 8px;
+        border: 1px solid #94a3b8;
+        border-radius: 6px;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+    .maintenance .small-btn {
+        min-height: 44px;
+        background: #1d4ed8;
+    }
+    .maintenance .small-btn:disabled {
+        background: #64748b;
+        cursor: default;
+    }
+    .maintenance-history {
+        margin-top: 14px;
+    }
+    .maintenance-history summary {
+        background: #f1f5f9;
+        font-size: 1.1rem;
+    }
+    .maintenance-history select {
+        max-width: 320px;
+        margin: 10px 0;
+        text-align: left;
+    }
+    .maintenance-history td {
+        overflow-wrap: anywhere;
+    }
+    .maintenance th:first-child, .maintenance-history td:first-child {
+        text-align: left;
+    }
+    @media (max-width: 500px) {
+        .maintenance .info-body { padding: 0 8px 8px; }
+        .maintenance th, .maintenance td { font-size: 0.85rem; padding: 5px 3px; }
+        .maintenance-history th:nth-child(2) { width: 28%; }
+        .maintenance-tables label { padding: 0 4px; gap: 5px; }
+        .maintenance > summary { font-size: 1.1rem; padding: 14px 9px; }
+    }
+</style>
+
+<details class="info-panel maintenance" {% if request.args.get('maintenance') == '1' %}open{% endif %}>
+    <summary>Maintenance consumables</summary>
+    <div class="info-body">
+        <form method="post" action="{{ url_for('counting_cushions') }}" id="maintenance-form">
+            <input type="hidden" name="action" value="maintenance_change">
+            <input type="hidden" name="maintenance_token" value="{{ maintenance_token }}">
+            <p><strong>Select the items you changed.</strong> Counts use the Shape cushions stage, except
+                for the spindle moulder and slot router, which use their own stages.
+                Each jig counts only its size and shape pair.</p>
+            <div class="maintenance-tables">
+                {% for group in maintenance_items.items()|slice(2) %}
+                <table>
+                    <thead>
+                        <tr><th>Item</th><th>Last changed</th><th>Cushions since change</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for key, item in group %}
+                            {% set last = maintenance_latest.get(key) %}
+                            <tr>
+                                <td><label><input type="checkbox" name="item_key" value="{{ key }}">{{ item.label }}</label></td>
+                                {% if last %}
+                                    <td>{{ last.changed_at.strftime('%d/%m/%Y') }} <small>{{ last.changed_at.strftime('%H:%M') }}</small></td>
+                                    <td><strong>{{ '{:,}'.format(last.count) }}</strong></td>
+                                {% else %}
+                                    <td>No record</td>
+                                    <td>&mdash;</td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endfor %}
+            </div>
+            <div class="maintenance-controls">
+                <label>Change date
+                    <input type="date" name="change_date" value="{{ maintenance_today }}" max="{{ maintenance_today }}" required>
+                </label>
+                <label>Time (optional)
+                    <input type="time" name="change_time">
+                </label>
+                <button class="small-btn" type="submit">Record change</button>
+            </div>
+            <p>Leave the time blank to start counting now for today, or from midnight for an earlier date.</p>
+        </form>
+
+        <details class="maintenance-history">
+            <summary>Change history ({{ maintenance_history|length }})</summary>
+            {% if maintenance_history %}
+                <select id="maintenance-filter" aria-label="Filter change history by item">
+                    <option value="">All items</option>
+                    {% for key, item in maintenance_items.items() if key in maintenance_latest %}
+                        <option value="{{ key }}">{{ item.label }}</option>
+                    {% endfor %}
+                </select>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr><th>Item</th><th>Changed on</th><th>Logged by</th><th>Cushions until next change</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in maintenance_history %}
+                                <tr data-item="{{ entry.item_key }}">
+                                    <td>{{ entry.label }}</td>
+                                    <td>{{ entry.changed_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <td>{{ entry.worker }}</td>
+                                    <td>{{ '{:,}'.format(entry.count) }}{% if entry.current %} so far{% endif %}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>No maintenance changes recorded yet.</p>
+            {% endif %}
+        </details>
+    </div>
+</details>
+<script>
+    (() => {
+        const form = document.getElementById('maintenance-form');
+        const button = form.querySelector('button');
+        function updateSelection() {
+            const count = form.querySelectorAll('input:checked').length;
+            button.disabled = !count;
+            button.textContent = count > 1 ? 'Record ' + count + ' changes' : 'Record change';
+        }
+        form.addEventListener('change', updateSelection);
+        form.addEventListener('submit', () => { button.disabled = true; });
+        window.addEventListener('pageshow', updateSelection);
+        updateSelection();
+
+        const filter = document.getElementById('maintenance-filter');
+        if (filter) {
+            const rows = document.querySelectorAll('.maintenance-history tr[data-item]');
+            filter.addEventListener('change', () => {
+                for (const row of rows) {
+                    row.hidden = filter.value !== '' && row.dataset.item !== filter.value;
+                }
+            });
+        }
+    })();
+</script>

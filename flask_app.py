@@ -10451,6 +10451,28 @@ CUSHION_WORKFLOW_STAGES = [
 ]
 
 CUSHION_STAGE_BY_KEY = {stage["key"]: stage for stage in CUSHION_WORKFLOW_STAGES}
+CUSHION_MAINTENANCE_ITEMS = {
+    "saw_blade_left": {"label": "Saw blade - left", "stage": "shape_cushions"},
+    "saw_blade_right": {"label": "Saw blade - right", "stage": "shape_cushions"},
+    "shaping_router_left": {"label": "Shaping router - left", "stage": "shape_cushions"},
+    "shaping_router_right": {"label": "Shaping router - right", "stage": "shape_cushions"},
+    "spindle_moulder": {"label": "Spindle moulder", "stage": "spindle_mould"},
+    "slot_router_1": {"label": "Slot router - 1st head", "stage": "router_slot"},
+    "slot_router_2": {"label": "Slot router - 2nd head", "stage": "router_slot"},
+    "router_bearing_left": {"label": "Router bearing - left", "stage": "shape_cushions"},
+    "router_bearing_right": {"label": "Router bearing - right", "stage": "shape_cushions"},
+    "router_brush_left": {"label": "Router brush - left", "stage": "shape_cushions"},
+    "router_brush_right": {"label": "Router brush - right", "stage": "shape_cushions"},
+    **{
+        f"jig_{size}_{first}_{second}": {
+            "label": f"{size} jig - {first}/{second}", "stage": "shape_cushions",
+            "size": size, "shapes": (first, second),
+        }
+        for size in CUSHION_SIZES
+        for first, second in [(1, 6), (2, 3), (4, 5)]
+    },
+}
+
 CUSHION_STAGE_INPUTS = {
     "spindle_mould": [("cut_1m", "", 0, "")],
     "spray_glue_join_rubber": [
@@ -10557,6 +10579,19 @@ class CushionStageLock(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False, default=london_now)
 
 
+class CushionMaintenanceChange(db.Model):
+    __tablename__ = 'cushion_maintenance_change'
+    __table_args__ = (
+        db.UniqueConstraint('item_key', 'changed_at', name='uq_cushion_maintenance_change'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_key = db.Column(db.String(50), nullable=False)
+    changed_at = db.Column(db.DateTime, nullable=False)
+    worker = db.Column(db.String(50), nullable=False)
+    cushions_before = db.Column(db.Integer, nullable=False)
+
+
 class CushionRouterBearingTracking(db.Model):
     __tablename__ = 'cushion_router_bearing_tracking'
 
@@ -10573,6 +10608,7 @@ def ensure_cushion_workflow_tables():
     CushionCompletedSet.__table__.create(db.engine, checkfirst=True)
     CushionCompressorCheck.__table__.create(db.engine, checkfirst=True)
     CushionStageLock.__table__.create(db.engine, checkfirst=True)
+    CushionMaintenanceChange.__table__.create(db.engine, checkfirst=True)
     ensure_cushion_workflow_log_batch_columns()
     ensure_cushion_batch_columns()
     ensure_cushion_router_bearing_tracking()
@@ -10721,41 +10757,144 @@ def cushion_spindle_reminder_checkpoint(total_after, quantity, interval=CUSHION_
     return cushion_reminder_checkpoint(total_after, quantity, interval)
 
 
-def cushion_router_bearing_lengths_total():
+def cushion_maintenance_totals(before=None):
+    # Count each piece once at the tool's stage, across all workers and batches.
+    log = CushionWorkflowLog
+    query = db.session.query(
+        log.stage_key, log.size_label, log.shape_no, func.sum(log.delta)
+    ).filter(
+        log.action_type == "add", log.delta > 0,
+        log.stage_key.in_({item["stage"] for item in CUSHION_MAINTENANCE_ITEMS.values()}),
+    )
+    if before is not None:
+        query = query.filter(log.created_at < before)
+
+    stage_totals = defaultdict(int)
+    variant_totals = {}
+    for stage, size, shape, total in query.group_by(log.stage_key, log.size_label, log.shape_no):
+        stage_totals[stage] += total
+        variant_totals[stage, size, shape] = total
+
+    totals = {}
+    for key, item in CUSHION_MAINTENANCE_ITEMS.items():
+        if "shapes" in item:
+            totals[key] = sum(
+                variant_totals.get((item["stage"], item["size"], shape), 0)
+                for shape in item["shapes"]
+            )
+        else:
+            totals[key] = stage_totals[item["stage"]]
+    return totals
+
+
+def record_cushion_maintenance_changes(item_keys, date_value, time_value, worker):
+    keys = set(item_keys)
+    if not keys or not keys.issubset(CUSHION_MAINTENANCE_ITEMS):
+        raise ValueError("Select one or more maintenance items.")
+    now = london_now()
+    day = parse_cushion_history_date(date_value)
+    if day is None:
+        raise ValueError("Enter a valid change date.")
+    if time_value:
+        change_time = parse_completion_time(time_value)
+        if change_time is None:
+            raise ValueError("Enter a valid change time.")
+        changed_at = datetime.combine(day, change_time)
+    else:
+        changed_at = now if day == now.date() else datetime.combine(day, time.min)
+    if changed_at > now:
+        raise ValueError("The change date and time cannot be in the future.")
+
+    # Save the cumulative reading at the effective time, even for a backdated change.
+    totals = cushion_maintenance_totals(before=changed_at)
+    for key in sorted(keys):
+        db.session.add(CushionMaintenanceChange(
+            item_key=key, changed_at=changed_at, worker=worker, cushions_before=totals[key],
+        ))
+    try:
+        db.session.flush()
+    except IntegrityError as error:
+        raise ValueError("A selected item already has a change at that time. No changes saved.") from error
+    return len(keys), changed_at
+
+
+def cushion_maintenance_summary():
+    changes = CushionMaintenanceChange.query.order_by(
+        CushionMaintenanceChange.changed_at.desc(), CushionMaintenanceChange.item_key
+    ).all()
+    # Read backwards so each interval ends at the next change for that item.
+    end_totals = cushion_maintenance_totals() if changes else {}
+    latest = {}
+    history = []
+    for change in changes:
+        key = change.item_key
+        entry = {
+            "item_key": key,
+            "label": CUSHION_MAINTENANCE_ITEMS[key]["label"],
+            "changed_at": change.changed_at,
+            "worker": change.worker,
+            "count": end_totals[key] - change.cushions_before,
+            "current": key not in latest,
+        }
+        latest.setdefault(key, entry)
+        history.append(entry)
+        end_totals[key] = change.cushions_before
+    return latest, history
+
+
+def cushion_router_bearing_lengths_total(since_tracking_start=True):
     # Machine wear accumulates across workers, variants and production batches.
-    tracking = db.session.get(CushionRouterBearingTracking, 1)
-    return int(
+    query = (
         db.session.query(func.coalesce(func.sum(CushionWorkflowLog.delta), 0))
         .filter(
             CushionWorkflowLog.action_type == "add",
             CushionWorkflowLog.stage_key == "shape_cushions",
             CushionWorkflowLog.delta > 0,
-            CushionWorkflowLog.id > tracking.started_after_log_id,
         )
-        .scalar() or 0
     )
+    if since_tracking_start:
+        tracking = db.session.get(CushionRouterBearingTracking, 1)
+        query = query.filter(CushionWorkflowLog.id > tracking.started_after_log_id)
+    return int(query.scalar() or 0)
 
 
-def cushion_router_bearing_countdown():
-    total_shaped = cushion_router_bearing_lengths_total()
+def cushion_router_bearing_counts(latest=None):
+    keys = ("router_bearing_left", "router_bearing_right")
+    if latest is None:
+        # Readings only increase, so the highest is the latest even after backdating.
+        change = CushionMaintenanceChange
+        readings = (
+            db.session.query(change.item_key, func.max(change.cushions_before))
+            .filter(change.item_key.in_(keys))
+            .group_by(change.item_key).all()
+        )
+        total = cushion_router_bearing_lengths_total(since_tracking_start=False) if readings else 0
+        latest = {key: {"count": total - reading} for key, reading in readings}
+
+    # Preserve the existing reminder cycle until a change is logged for that side.
+    fallback = cushion_router_bearing_lengths_total() if any(key not in latest for key in keys) else None
+    left, right = (latest[key]["count"] if key in latest else fallback for key in keys)
+    if left == right:
+        return {"Router bearings": left}
+    return {"Left router bearing": left, "Right router bearing": right}
+
+
+def cushion_router_bearing_countdown(latest=None):
     interval = CUSHION_ROUTER_BEARING_REMINDER_INTERVAL
-    cycle_count = total_shaped % interval
-    remaining = interval - cycle_count
-    return {
-        "count": cycle_count,
-        "interval": interval,
-        "remaining": remaining,
-        "next_checkpoint": total_shaped + remaining,
-    }
+    return [
+        {"label": label, "count": total % interval, "interval": interval,
+         "remaining": interval - total % interval}
+        for label, total in cushion_router_bearing_counts(latest).items()
+    ]
 
 
 def cushion_router_bearing_reminder_message(quantity):
-    checkpoint = cushion_reminder_checkpoint(
-        cushion_router_bearing_lengths_total(), quantity, CUSHION_ROUTER_BEARING_REMINDER_INTERVAL
-    )
-    if checkpoint:
-        return f"Change router bearings. {checkpoint:,} lengths shaped since tracking started."
-    return None
+    reminders = []
+    for label, total in cushion_router_bearing_counts().items():
+        checkpoint = cushion_reminder_checkpoint(total, quantity, CUSHION_ROUTER_BEARING_REMINDER_INTERVAL)
+        if checkpoint:
+            reminders.append(f"Change {label.lower()}. {checkpoint:,} lengths shaped.")
+    return " ".join(reminders) or None
 
 
 def cushion_current_stage_key(batch_number=None):
@@ -18375,7 +18514,19 @@ def counting_cushions():
         if handle_cushion_compressor_action(action, worker_name):
             return redirect(url_for('counting_cushions'))
         try:
-            if action == "add":
+            if action == "maintenance_change":
+                token = session.get("cushion_maintenance_token")
+                if not token or token != request.form.get("maintenance_token"):
+                    raise ValueError("Reload the page before recording another change.")
+                count, changed_at = record_cushion_maintenance_changes(
+                    request.form.getlist("item_key"), request.form.get("change_date"),
+                    request.form.get("change_time"), worker_name,
+                )
+                db.session.commit()
+                session.pop("cushion_maintenance_token", None)
+                flash(f"Recorded {count} maintenance change{'s' if count != 1 else ''} "
+                      f"for {changed_at:%d/%m/%Y at %H:%M}.", "success")
+            elif action == "add":
                 stage_key = request.form.get('stage_key', '')
                 size_label = request.form.get('size_label', '')
                 shape_no = request.form.get('shape_no', 0)
@@ -18452,10 +18603,13 @@ def counting_cushions():
             db.session.rollback()
             raise
 
+        if action == "maintenance_change":
+            return redirect(url_for('counting_cushions', maintenance=1))
         return redirect(url_for('counting_cushions'))
 
     active_batch = get_active_cushion_batch()
     current_stage_key = cushion_current_stage_key(active_batch.batch_number if active_batch else None)
+    maintenance_latest, maintenance_history = cushion_maintenance_summary()
     stage_context = build_cushion_stage_context(highlight_stage_key=current_stage_key)
     stock_summary = cushion_stock_summary()
     today = london_now().date()
@@ -18497,7 +18651,12 @@ def counting_cushions():
         cushion_month_elapsed_percent=cushion_month_elapsed_percent,
         extra_time_progress=cushion_extra_time_progress("Katie", today.year, today.month),
         compressor_context=cushion_compressor_context(worker_name),
-        router_bearing_countdown=cushion_router_bearing_countdown(),
+        maintenance_items=CUSHION_MAINTENANCE_ITEMS,
+        maintenance_latest=maintenance_latest,
+        maintenance_history=maintenance_history,
+        maintenance_today=today.isoformat(),
+        maintenance_token=session.setdefault("cushion_maintenance_token", uuid.uuid4().hex),
+        router_bearing_countdown=cushion_router_bearing_countdown(maintenance_latest),
         admin_url=url_for('cushion_production_admin')
     )
 

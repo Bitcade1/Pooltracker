@@ -27,11 +27,13 @@
         font-size: clamp(1.8rem, 4vw, 2.6rem);
     }
 </style>
-<section class="router-bearing-countdown" aria-label="Router bearing change countdown">
+{% for bearing in router_bearing_countdown %}
+<section class="router-bearing-countdown" aria-label="{{ bearing.label }} change countdown">
     <div>
-        <h2>Router bearings</h2>
-        <p><strong id="router-bearing-lengths-counted">{{ '{:,}'.format(router_bearing_countdown.count) }}</strong> of {{ '{:,}'.format(router_bearing_countdown.interval) }} lengths shaped</p>
+        <h2>{{ bearing.label }}</h2>
+        <p><strong>{{ '{:,}'.format(bearing.count) }}</strong> of {{ '{:,}'.format(bearing.interval) }} lengths shaped</p>
     </div>
-    <p><span id="router-bearing-lengths-remaining">{{ '{:,}'.format(router_bearing_countdown.remaining) }}</span> {{ 'length' if router_bearing_countdown.remaining == 1 else 'lengths' }} until next change reminder</p>
+    <p>{{ '{:,}'.format(bearing.remaining) }} {{ 'length' if bearing.remaining == 1 else 'lengths' }} until next change reminder</p>
 </section>
+{% endfor %}
 {% endif %}
