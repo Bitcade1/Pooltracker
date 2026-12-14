@@ -107,11 +107,13 @@
             100% { background-color: white; }
         }
     </style>
+    {% include '_work_head.html' %}
 </head>
 <meta http-equiv="refresh" content="10">
-<body>
+<body class="work-page top_rail_pieces pieces">
+    {% include '_work_header.html' %}
     <div class="container">
-        <h1 style="font-size: 3em;">Count Top Rail Pieces - Max: <strong style="color: red;">{{ max_top_rails }}</strong></h1>
+        <h1>Count Top Rail Pieces - Max: <strong style="color: red;">{{ max_top_rails }}</strong></h1>
         <div class="summary-row">
             <div class="summary-card">
                 <div class="summary-label">Total 6ft pieces in stock</div>
@@ -179,11 +181,11 @@
             </div>
         </form>
         <div class="button-container">
-            <a href="{{ url_for('home') }}" class="btn">Back to Main Menu</a>
+            <a href="{{ url_for('home') }}" class="menu-button">Back to Main Menu</a>
         </div>
 
         <div class="key-helper">
-            <h3 style="font-size: 2em;">Quick Add (Keyboard Shortcuts)</h3>
+            <h3>Quick Add (Keyboard Shortcuts)</h3>
             <p>Press these keys on your keyboard to quickly add 1 to the stock:</p>
             <strong>6ft:</strong><br>
             <code>A</code> Black Short

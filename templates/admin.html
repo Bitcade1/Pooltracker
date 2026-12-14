@@ -6,53 +6,6 @@
     <title>Admin - Pool Table Tracker</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
     <style>
-        .collapsible {
-            background-color: #007bff;
-            color: white;
-            cursor: pointer;
-            padding: 10px;
-            width: 100%;
-            border: none;
-            text-align: left;
-            outline: none;
-            font-size: 1.2em;
-            margin-top: 20px;
-            border-radius: 5px;
-        }
-
-        .collapsible:hover {
-            background-color: #0056b3;
-        }
-
-        .collapsible-content {
-            padding: 15px;
-            display: none;
-            overflow: hidden;
-            background-color: #f9f9f9;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            margin-top: 10px;
-        }
-
-        .back-to-menu {
-            display: flex;
-            justify-content: center;
-            margin-top: 20px;
-        }
-
-        .menu-button {
-            padding: 12px 20px;
-            background-color: #007bff;
-            color: white;
-            text-decoration: none;
-            border-radius: 5px;
-            font-size: 1em;
-            transition: background-color 0.3s ease;
-        }
-
-        .menu-button:hover {
-            background-color: #0056b3;
-        }
 
         .threshold-table-wrap {
             width: 100%;
@@ -149,9 +102,12 @@
             }
         }
     </style>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page admin settings container-page">
+    {% include '_work_header.html' %}
     <div class="container">
+        {% from '_tracker_ui.html' import icon %}
         <h1>Admin Panel</h1>
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -162,178 +118,181 @@
         {% endwith %}
 
         <!-- Manage Workers -->
-        <button class="collapsible">Manage Workers</button>
-        <div class="collapsible-content">
-            <!-- Add Worker -->
-            <form method="POST" action="{{ url_for('admin') }}">
-                <h2>Add Worker</h2>
-                <label for="new_worker">Worker Name:</label>
-                <input type="text" id="new_worker" name="new_worker" required>
-                <button type="submit">Add Worker</button>
-            </form>
-            <!-- Remove Worker -->
-            <form method="POST" action="{{ url_for('admin') }}">
-                <h2>Remove Worker</h2>
-                <label for="remove_worker">Select Worker:</label>
-                <select id="remove_worker" name="remove_worker" required>
-                    {% for worker in workers %}
-                        <option value="{{ worker.name }}">{{ worker.name }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit">Remove Worker</button>
-            </form>
-        </div>
+        <details class="work-section">
+            <summary>{{ icon('worker') }}Manage Workers</summary>
+            <div class="work-content">
+                <!-- Add Worker -->
+                <form method="POST" action="{{ url_for('admin') }}">
+                    <h2>Add Worker</h2>
+                    <label for="new_worker">Worker Name:</label>
+                    <input type="text" id="new_worker" name="new_worker" required>
+                    <button type="submit">Add Worker</button>
+                </form>
+                <!-- Remove Worker -->
+                <form method="POST" action="{{ url_for('admin') }}">
+                    <h2>Remove Worker</h2>
+                    <label for="remove_worker">Select Worker:</label>
+                    <select id="remove_worker" name="remove_worker" required>
+                        {% for worker in workers %}
+                            <option value="{{ worker.name }}">{{ worker.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit">Remove Worker</button>
+                </form>
+            </div>
+        </details>
 
         <!-- Manage Issues -->
-        <button class="collapsible">Manage Issues</button>
-        <div class="collapsible-content">
-            <!-- Add Issue -->
-            <form method="POST" action="{{ url_for('admin') }}">
-                <h2>Add Issue</h2>
-                <label for="new_issue">Issue Description:</label>
-                <input type="text" id="new_issue" name="new_issue" required>
-                <button type="submit">Add Issue</button>
-            </form>
-            <!-- Remove Issue -->
-            <form method="POST" action="{{ url_for('admin') }}">
-                <h2>Remove Issue</h2>
-                <label for="remove_issue">Select Issue:</label>
-                <select id="remove_issue" name="remove_issue" required>
-                    {% for issue in issues %}
-                        <option value="{{ issue.description }}">{{ issue.description }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit">Remove Issue</button>
-            </form>
-        </div>
+        <details class="work-section">
+            <summary>{{ icon('log') }}Manage Issues</summary>
+            <div class="work-content">
+                <!-- Add Issue -->
+                <form method="POST" action="{{ url_for('admin') }}">
+                    <h2>Add Issue</h2>
+                    <label for="new_issue">Issue Description:</label>
+                    <input type="text" id="new_issue" name="new_issue" required>
+                    <button type="submit">Add Issue</button>
+                </form>
+                <!-- Remove Issue -->
+                <form method="POST" action="{{ url_for('admin') }}">
+                    <h2>Remove Issue</h2>
+                    <label for="remove_issue">Select Issue:</label>
+                    <select id="remove_issue" name="remove_issue" required>
+                        {% for issue in issues %}
+                            <option value="{{ issue.description }}">{{ issue.description }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit">Remove Issue</button>
+                </form>
+            </div>
+        </details>
 
         <!-- Manage Hardware Parts -->
-        <button class="collapsible">Manage Hardware Parts</button>
-        <div class="collapsible-content">
-            <h2>Add New Hardware Part</h2>
-            <form method="POST" action="{{ url_for('admin') }}">
-                <label for="new_hardware_part">Part Name:</label>
-                <input type="text" id="new_hardware_part" name="new_hardware_part" required>
-                <label for="initial_hardware_count">Initial Count:</label>
-                <input type="number" id="initial_hardware_count" name="initial_hardware_count" value="0" required>
-                <button type="submit">Add Hardware Part</button>
-            </form>
-            <hr>
-            <h2>Existing Hardware Parts</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Part Name</th>
-                        <th>Initial Count</th>
-                        <th>Used Per Table</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for part in hardware_parts %}
-                    <tr>
-                        <td>{{ part.name }}</td>
-                        <td>{{ part.initial_count }}</td>
-                        <td>{{ part.used_per_table }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Manage Low Stock Thresholds -->
-        <button class="collapsible {% if threshold_section_open %}active{% endif %}">Manage Low Stock Thresholds</button>
-        <div class="collapsible-content" style="display: {% if threshold_section_open %}block{% else %}none{% endif %};">
-            <h2>Set Low Stock Notification Thresholds</h2>
-            <p>Set a threshold for a part and choose whether low-stock notifications are sent. Untick Send alerts to pause notifications while keeping the threshold value.</p>
-            <div class="threshold-table-wrap">
-                <table class="threshold-table">
+        <details class="work-section">
+            <summary>{{ icon('maintenance') }}Manage Hardware Parts</summary>
+            <div class="work-content">
+                <h2>Add New Hardware Part</h2>
+                <form method="POST" action="{{ url_for('admin') }}">
+                    <label for="new_hardware_part">Part Name:</label>
+                    <input type="text" id="new_hardware_part" name="new_hardware_part" required>
+                    <label for="initial_hardware_count">Initial Count:</label>
+                    <input type="number" id="initial_hardware_count" name="initial_hardware_count" value="0" required>
+                    <button type="submit">Add Hardware Part</button>
+                </form>
+                <hr>
+                <h2>Existing Hardware Parts</h2>
+                <label class="table-search" hidden>
+                    <input type="search" data-search-table="hardware-list" placeholder="Find a part" aria-label="Find a part">
+                    <output></output>
+                </label>
+                <table id="hardware-list">
                     <thead>
                         <tr>
                             <th>Part Name</th>
-                            <th>Current Threshold</th>
-                            <th>Alert</th>
-                            <th>New Threshold</th>
-                            <th>Action</th>
+                            <th>Initial Count</th>
+                            <th>Used Per Table</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for part_name in all_part_names %}
-                        {% set alerts_enabled = threshold_alerts_enabled_map.get(part_name, True) %}
+                        {% for part in hardware_parts %}
                         <tr>
-                            <td data-label="Part Name">{{ part_name }}</td>
-                            <td data-label="Current Threshold">{{ thresholds_map.get(part_name, 0) }}</td>
-                            <td data-label="Alert">
-                                <label class="threshold-alert-toggle">
-                                    <input type="checkbox" name="alerts_enabled" value="1" form="threshold-form-{{ loop.index }}" {% if alerts_enabled %}checked{% endif %}>
-                                    Send alerts
-                                </label>
-                            </td>
-                            <td data-label="New Threshold">
-                                <input class="threshold-input" type="number" name="threshold" value="{{ thresholds_map.get(part_name, 0) }}" min="0" form="threshold-form-{{ loop.index }}">
-                            </td>
-                            <td data-label="Action">
-                                <form id="threshold-form-{{ loop.index }}" method="POST" action="{{ url_for('admin') }}">
-                                    <input type="hidden" name="update_threshold" value="1">
-                                    <input type="hidden" name="part_name" value="{{ part_name }}">
-                                    <button class="threshold-update-button" type="submit">Update</button>
-                                </form>
-                            </td>
+                            <td>{{ part.name }}</td>
+                            <td>{{ part.initial_count }}</td>
+                            <td>{{ part.used_per_table }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-        </div>
+        </details>
+
+        <!-- Manage Low Stock Thresholds -->
+        <details class="work-section"{% if threshold_section_open %} open{% endif %}>
+            <summary>{{ icon('counts') }}Manage Low Stock Thresholds</summary>
+            <div class="work-content">
+                <h2>Set Low Stock Notification Thresholds</h2>
+                <p>Set a threshold for a part and choose whether low-stock notifications are sent. Untick Send alerts to pause notifications while keeping the threshold value.</p>
+                <div class="threshold-table-wrap">
+                    <label class="table-search" hidden>
+                        <input type="search" data-search-table="thresholds" placeholder="Find a part" aria-label="Find a part">
+                        <output></output>
+                    </label>
+                    <table id="thresholds" class="threshold-table">
+                        <thead>
+                            <tr>
+                                <th>Part Name</th>
+                                <th>Current Threshold</th>
+                                <th>Alert</th>
+                                <th>New Threshold</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for part_name in all_part_names %}
+                            {% set alerts_enabled = threshold_alerts_enabled_map.get(part_name, True) %}
+                            <tr>
+                                <td data-label="Part Name">{{ part_name }}</td>
+                                <td data-label="Current Threshold">{{ thresholds_map.get(part_name, 0) }}</td>
+                                <td data-label="Alert">
+                                    <label class="threshold-alert-toggle">
+                                        <input type="checkbox" name="alerts_enabled" value="1" form="threshold-form-{{ loop.index }}" {% if alerts_enabled %}checked{% endif %}>
+                                        Send alerts
+                                    </label>
+                                </td>
+                                <td data-label="New Threshold">
+                                    <input class="threshold-input" type="number" name="threshold" value="{{ thresholds_map.get(part_name, 0) }}" min="0" form="threshold-form-{{ loop.index }}">
+                                </td>
+                                <td data-label="Action">
+                                    <form id="threshold-form-{{ loop.index }}" method="POST" action="{{ url_for('admin') }}">
+                                        <input type="hidden" name="update_threshold" value="1">
+                                        <input type="hidden" name="part_name" value="{{ part_name }}">
+                                        <button class="threshold-update-button" type="submit">Update</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </details>
 
          <!-- Manage MDF Inventory Section -->
-<button class="collapsible" onclick="toggleCollapsible('manageInventory')">Manage MDF Inventory</button>
-<div id="manageInventory" class="collapsible-content">
-    <form method="POST" action="{{ url_for('manage_mdf_inventory') }}">
-        <h3>Current Inventory</h3>
-        <p>Plain MDF: {{ inventory.plain_mdf }}</p>
-        <p>Black MDF: {{ inventory.black_mdf }}</p>
-        <p>36mm Plain MDF: {{ inventory.plain_mdf_36 }}</p>
+        <details class="work-section">
+            <summary>{{ icon('batches') }}Manage MDF Inventory</summary>
+            <div id="manageInventory" class="work-content">
+                <form method="POST" action="{{ url_for('manage_mdf_inventory') }}">
+                    <h3>Current Inventory</h3>
+                    <p>Plain MDF: {{ inventory.plain_mdf }}</p>
+                    <p>Black MDF: {{ inventory.black_mdf }}</p>
+                    <p>36mm Plain MDF: {{ inventory.plain_mdf_36 }}</p>
 
-        <h3>Add to Inventory</h3>
-        <label for="additional_plain_mdf">Additional Plain MDF:</label>
-        <input type="number" id="additional_plain_mdf" name="additional_plain_mdf" placeholder="Enter amount" required>
+                    <h3>Add to Inventory</h3>
+                    <label for="additional_plain_mdf">Additional Plain MDF:</label>
+                    <input type="number" id="additional_plain_mdf" name="additional_plain_mdf" placeholder="Enter amount" required>
 
-        <label for="additional_black_mdf">Additional Black MDF:</label>
-        <input type="number" id="additional_black_mdf" name="additional_black_mdf" placeholder="Enter amount" required>
+                    <label for="additional_black_mdf">Additional Black MDF:</label>
+                    <input type="number" id="additional_black_mdf" name="additional_black_mdf" placeholder="Enter amount" required>
 
-        <label for="additional_plain_mdf_36">Additional 36mm Plain MDF:</label>
-        <input type="number" id="additional_plain_mdf_36" name="additional_plain_mdf_36" placeholder="Enter amount" required>
+                    <label for="additional_plain_mdf_36">Additional 36mm Plain MDF:</label>
+                    <input type="number" id="additional_plain_mdf_36" name="additional_plain_mdf_36" placeholder="Enter amount" required>
 
-        <button type="submit" class="button">Update Inventory</button>
-    </form>
-</div>
+                    <button type="submit" class="button">Update Inventory</button>
+                </form>
+            </div>
+        </details>
 
         <!-- Manage Raw Data -->
-        <button class="collapsible">Manage Raw Data</button>
-        <div class="collapsible-content">
-            <p>To edit or delete individual entries, go to the <a href="{{ url_for('manage_raw_data') }}">Raw Data Management page</a>.</p>
-        </div>
+        <details class="work-section">
+            <summary>{{ icon('admin') }}Manage Raw Data</summary>
+            <div class="work-content">
+                <p>To edit or delete individual entries, go to the <a href="{{ url_for('manage_raw_data') }}">Raw Data Management page</a>.</p>
+            </div>
+        </details>
 
         <div class="back-to-menu">
             <a href="{{ url_for('home') }}" class="menu-button">Back to Main Menu</a>
         </div>
     </div>
-
-    <script>
-        var coll = document.getElementsByClassName("collapsible");
-        var i;
-
-        for (i = 0; i < coll.length; i++) {
-            coll[i].addEventListener("click", function() {
-                this.classList.toggle("active");
-                var content = this.nextElementSibling;
-                if (content.style.display === "block") {
-                    content.style.display = "none";
-                } else {
-                    content.style.display = "block";
-                }
-            });
-        }
-    </script>
 </body>
 </html>

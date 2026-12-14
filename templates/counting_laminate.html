@@ -79,10 +79,12 @@
       100% { background-color: white; }
     }
   </style>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page counting_laminate pieces">
+    {% include '_work_header.html' %}
   <div class="container">
-    <h1 style="font-size: 3em;">Count Laminate Pieces</h1>
+    <h1>Count Laminate Pieces</h1>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
@@ -127,11 +129,11 @@
     </form>
 
     <div class="button-container">
-      <a href="{{ url_for('home') }}" class="btn">Back to Main Menu</a>
+      <a href="{{ url_for('home') }}" class="menu-button">Back to Main Menu</a>
     </div>
 
     <div class="key-helper">
-      <h3 style="font-size: 2em;">Quick Add (Keyboard Shortcuts)</h3>
+      <h3>Quick Add (Keyboard Shortcuts)</h3>
       <strong>6ft:</strong><br>
       <code>A</code> Black Short <code>B</code> Black Long <code>C</code> Rustic Oak Short <code>D</code> Rustic Oak Long
       <code>E</code> Grey Oak Short <code>F</code> Grey Oak Long <code>G</code> Stone Short <code>H</code> Stone Long

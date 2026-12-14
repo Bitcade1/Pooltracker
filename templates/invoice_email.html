@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends 'work_page.html' %}
+{% set page_theme = 'invoice_email wide' %}
 {% block title %}Email {{ invoice.record.reference }}{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='invoice-generator.css') }}">

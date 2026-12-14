@@ -6,97 +6,14 @@
   <title>Production Schedule - Pool Table Tracker</title>
   <!-- Link to your shared CSS file -->
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  <style>
-      .collapsible {
-          background-color: #007bff;
-          color: white;
-          cursor: pointer;
-          padding: 10px;
-          width: 100%;
-          border: none;
-          text-align: left;
-          outline: none;
-          font-size: 1.2em;
-          margin-top: 20px;
-          border-radius: 5px;
-      }
-      .collapsible:hover {
-          background-color: #0056b3;
-      }
-      .collapsible-content {
-          padding: 15px;
-          display: none;
-          overflow: hidden;
-          background-color: #f9f9f9;
-          border: 1px solid #ddd;
-          border-radius: 5px;
-          margin-top: 10px;
-      }
-      .logged-in-user {
-          font-size: 0.9em;
-          color: #333;
-          margin-bottom: 20px;
-      }
-      /* Scrollable container around the table */
-      .scroll-container {
-          overflow-x: auto;
-          max-width: 100%;
-          border: 1px solid #ddd;
-          border-radius: 5px;
-          margin-top: 10px;
-      }
-      table {
-          width: 100%;
-          border-collapse: collapse;
-      }
-      table th, table td {
-          border: 1px solid #ddd;
-          padding: 6px;
-          font-size: 0.9em;
-          white-space: nowrap;
-      }
-      table th {
-          background-color: #f2f2f2;
-      }
-      .button {
-          margin-top: 10px;
-          background-color: #007bff;
-          color: #fff;
-          padding: 10px 15px;
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
-      }
-      .button:hover {
-          background-color: #0056b3;
-      }
-      .menu-button {
-          background-color: #007bff;
-          color: #fff;
-          text-decoration: none;
-          padding: 8px 12px;
-          border-radius: 4px;
-      }
-      .menu-button:hover {
-          background-color: #0056b3;
-      }
-  </style>
-  <script>
-      function toggleCollapsible(id) {
-          var content = document.getElementById(id);
-          content.style.display = (content.style.display === "block") ? "none" : "block";
-      }
-  </script>
+  {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page production_schedule settings container-page">
+  {% include '_work_header.html' %}
   <div class="container">
+    {% from '_tracker_ui.html' import icon %}
     <h1>Production Schedule</h1>
 
-    {% if logged_in_worker %}
-      <div class="logged-in-user">Logged in as: {{ logged_in_worker }}</div>
-    {% else %}
-      <div class="logged-in-user">Not logged in</div>
-    {% endif %}
 
     <!-- Flash messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -108,50 +25,46 @@
         </div>
       {% endif %}
     {% endwith %}
-
-    <!-- Collapsible button for schedule form -->
-    <button class="collapsible" onclick="toggleCollapsible('scheduleForm')">
-      Manage 12-Month Schedule
-    </button>
-
-    <!-- Collapsible content -->
-    <div id="scheduleForm" class="collapsible-content">
-      <form method="POST" action="{{ url_for('production_schedule') }}">
-        <!-- Scrollable container around the table -->
-        <div class="scroll-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Month</th>
-                <th>7ft Target</th>
-                <th>6ft Target</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for i in range(next_12_months|length) %}
-                {% set item = next_12_months[i] %}
-                {% set yr = item.year %}
-                {% set mo = item.month %}
-                {% set display_str = item.display_str %}
-                {% set sched = schedules_map.get((yr, mo)) %}
-                <tr>
-                  <td>{{ display_str }}</td>
-                  <td>
-                    <input type="number" name="target_7ft_{{ i }}" 
-                           value="{{ sched.target_7ft if sched else 0 }}">
-                  </td>
-                  <td>
-                    <input type="number" name="target_6ft_{{ i }}" 
-                           value="{{ sched.target_6ft if sched else 0 }}">
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div> <!-- end scroll-container -->
-        <button type="submit" class="button">Save Schedule</button>
-      </form>
-    </div>
+    <details class="work-section">
+        <summary>{{ icon('planning') }}Manage 12-Month Schedule</summary>
+        <div id="scheduleForm" class="work-content">
+          <form method="POST" action="{{ url_for('production_schedule') }}">
+            <!-- Scrollable container around the table -->
+            <div class="scroll-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th>7ft Target</th>
+                    <th>6ft Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for i in range(next_12_months|length) %}
+                    {% set item = next_12_months[i] %}
+                    {% set yr = item.year %}
+                    {% set mo = item.month %}
+                    {% set display_str = item.display_str %}
+                    {% set sched = schedules_map.get((yr, mo)) %}
+                    <tr>
+                      <td>{{ display_str }}</td>
+                      <td>
+                        <input type="number" name="target_7ft_{{ i }}" aria-label="{{ display_str }} 7ft target"
+                               value="{{ sched.target_7ft if sched else 0 }}">
+                      </td>
+                      <td>
+                        <input type="number" name="target_6ft_{{ i }}" aria-label="{{ display_str }} 6ft target"
+                               value="{{ sched.target_6ft if sched else 0 }}">
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div> <!-- end scroll-container -->
+            <button type="submit" class="button">Save Schedule</button>
+          </form>
+        </div>
+    </details>
 
     <!-- Back to main menu -->
     <div class="back-to-menu" style="margin-top: 20px;">

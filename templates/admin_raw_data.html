@@ -179,8 +179,10 @@
             }
         }
     </style>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page admin_raw_data wide">
+    {% include '_work_header.html' %}
     {% macro time_input_value(value) -%}
         {%- if value is not none and value.strftime is defined -%}
             {{ value.strftime('%H:%M') }}

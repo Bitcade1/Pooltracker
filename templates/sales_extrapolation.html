@@ -107,16 +107,13 @@
             font-weight: bold;
         }
     </style>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page sales_extrapolation simple container-page">
+    {% include '_work_header.html' %}
     <div class="container">
         <h1>Sales Extrapolation</h1>
         
-        {% if logged_in_worker %}
-            <div class="logged-in-user">Logged in as: {{ logged_in_worker }}</div>
-        {% else %}
-            <div class="logged-in-user">Not logged in</div>
-        {% endif %}
         
         <!-- Flash Messages -->
         {% with messages = get_flashed_messages(with_categories=true) %}

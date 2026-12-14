@@ -1,4 +1,5 @@
-{% extends 'base.html' %}
+{% extends 'work_page.html' %}
+{% set page_theme = 'counting_cushions' %}
 
 {% block title %}Counting Cushions{% endblock %}
 
@@ -631,7 +632,8 @@
 
 <div class="cushion-page">
     <header class="page-head">
-        <h1>Cushion Production</h1>
+        {% from '_production_icons.html' import production_icon %}
+        <h1>{{ production_icon('counting_cushions') }}Cushion Production</h1>
         <div class="working-month-summary" aria-label="Working month progress">
             <strong>{{ remaining_cushion_workdays }} working day{{ '' if remaining_cushion_workdays == 1 else 's' }} remaining</strong>
             <span>{{ cushion_month_elapsed_percent }}% of working month elapsed</span>

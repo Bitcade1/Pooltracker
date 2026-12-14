@@ -5,108 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Working Days - Pool Table Tracker</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-    <style>
-        /* Collapsible styles */
-        .collapsible {
-            background-color: #007bff;
-            color: white;
-            cursor: pointer;
-            padding: 10px;
-            width: 100%;
-            border: none;
-            text-align: left;
-            outline: none;
-            font-size: 1.2em;
-            margin-top: 20px;
-            border-radius: 5px;
-        }
-
-        .collapsible:hover {
-            background-color: #0056b3;
-        }
-
-        .collapsible-content {
-            padding: 15px;
-            display: none;
-            overflow: hidden;
-            background-color: #f9f9f9;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            margin-top: 10px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-
-        th, td {
-            padding: 12px;
-            border: 1px solid #ddd;
-            text-align: center;
-        }
-
-        th {
-            background-color: #f2f2f2;
-        }
-
-        .back-to-menu {
-            margin-top: 20px;
-        }
-
-        .menu-button {
-            display: block;
-            background-color: #6c757d;
-            color: white;
-            text-align: center;
-            padding: 10px;
-            border-radius: 5px;
-            text-decoration: none;
-        }
-
-        .menu-button:hover {
-            background-color: #5a6268;
-        }
-    </style>
-    <script>
-        function toggleCollapsible(id) {
-            var content = document.getElementById(id);
-            content.style.display = content.style.display === "block" ? "none" : "block";
-        }
-    </script>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page working_days settings container-page">
+    {% include '_work_header.html' %}
     <div class="container">
+        {% from '_tracker_ui.html' import icon %}
         <h1>Working Days</h1>
-
-        <!-- Collapsible Section for Working Days -->
-        <button class="collapsible" onclick="toggleCollapsible('workingDays')">Working Days Overview</button>
-        <div id="workingDays" class="collapsible-content">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Month</th>
-                        <th>Total Working Days</th>
-                        <th>Bank Holidays</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for data in working_days_data %}
+        <details class="work-section">
+            <summary>{{ icon('planning') }}Working Days Overview</summary>
+            <div id="workingDays" class="work-content">
+                <table>
+                    <thead>
                         <tr>
-                            <td>
-                                {{ data.month }}
-                                {% if data.last_workday %}
-                                <br><small>Last working day {{ data.last_workday.strftime('%d %B') }}</small>
-                                {% endif %}
-                            </td>
-                            <td>{{ data.total_working_days }}</td>
-                            <td>{{ data.bank_holidays }}</td>
+                            <th>Month</th>
+                            <th>Total Working Days</th>
+                            <th>Bank Holidays</th>
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        {% for data in working_days_data %}
+                            <tr>
+                                <td>
+                                    {{ data.month }}
+                                    {% if data.last_workday %}
+                                    <br><small>Last working day {{ data.last_workday.strftime('%d %B') }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>{{ data.total_working_days }}</td>
+                                <td>{{ data.bank_holidays }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
 
         <!-- Back to Menu Button -->
         <div class="back-to-menu">

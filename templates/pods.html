@@ -573,14 +573,19 @@
           window.addEventListener('focus', refreshSuggestedPodSerial);
       });
   </script>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page pods build container-page">
+    {% include '_work_header.html' %}
   <div class="container">
-    <h1>Pods</h1>
-    
-    <!-- Production Targets Section -->
-    <div class="production-target-toggle">
-      <button type="button" id="productionTargetsToggle" onclick="toggleProductionTargets()">Show Production Targets</button>
+    {% from '_production_icons.html' import production_icon %}
+    <div class="build-heading">
+      <h1>{{ production_icon('pods') }}Pods</h1>
+
+      <!-- Production Targets Section -->
+      <div class="production-target-toggle">
+        <button type="button" id="productionTargetsToggle" onclick="toggleProductionTargets()">Show Production Targets</button>
+      </div>
     </div>
     <div class="production-targets" id="productionTargetsPanel" style="display: none;">
       <div class="prod-title">Production Targets for This Month</div>
@@ -608,11 +613,6 @@
       </div>
     </div>
 
-    {% if logged_in_worker %}
-      <div class="logged-in-user">Logged in as: {{ logged_in_worker }}</div>
-    {% else %}
-      <div class="logged-in-user">Not logged in</div>
-    {% endif %}
     
     <!-- Flash Messages Display (Success and Error) -->
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -669,7 +669,7 @@
     </section>
 
     <!-- Form to Add a New Completed Pod -->
-    <form method="POST" action="{{ url_for('pods') }}" id="pod-completion-form">
+    <form class="primary-form" method="POST" action="{{ url_for('pods') }}" id="pod-completion-form">
       <label for="start_time">Start Time:</label>
       <input type="time" id="start_time" name="start_time" value="{{ form_start_time }}" required>
       

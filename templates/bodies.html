@@ -698,21 +698,25 @@
           }
       }
       
-      $(document).ready(function() {
-          // Initialize Select2 on the serial_number dropdown with search enabled
-          $('#serial_number').select2({
-              dropdownCssClass: "select2-dropdown--custom",
-              width: '100%'
-          });
-          
-          // Attach event listeners
-          $('#serial_number').on('change', function() {
+      document.addEventListener('DOMContentLoaded', function() {
+          const serial = document.getElementById('serial_number');
+          function serialChanged() {
               syncTableTypeFromSelectedSerial();
               updateSerialNumber();
-          });
-          $('#color_selector').on('change', updateSerialNumber);
-          $('#table_type').on('change', updateSerialNumber);
-          
+          }
+
+          // Keep the native picker usable if the optional search library is offline.
+          if (window.jQuery?.fn.select2) {
+              $(serial).select2({
+                  dropdownCssClass: "select2-dropdown--custom",
+                  width: '100%'
+              }).on('change', serialChanged);
+          } else {
+              serial.addEventListener('change', serialChanged);
+          }
+          document.getElementById('color_selector').addEventListener('change', updateSerialNumber);
+          document.getElementById('table_type').addEventListener('change', updateSerialNumber);
+
           // Initialize the formatted serial number
           if (!bodyFormRestored) {
               syncTableTypeFromSelectedSerial();
@@ -751,16 +755,21 @@
           }
       });
   </script>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page bodies build container-page">
+    {% include '_work_header.html' %}
   <div class="container">
-    <h1>Bodies</h1>
-    <div class="body-tools">
-      <a href="{{ url_for('body_pod_audit') }}" class="menu-button">Pod Audit</a>
-    </div>
-    <!-- Enhanced production targets section -->
-    <div class="production-target-toggle">
-      <button type="button" id="productionTargetsToggle" onclick="toggleProductionTargets()">Show Production Targets</button>
+    {% from '_production_icons.html' import production_icon %}
+    <div class="build-heading">
+      <h1>{{ production_icon('bodies') }}Bodies</h1>
+      <div class="body-tools">
+        <a href="{{ url_for('body_pod_audit') }}" class="menu-button">Pod Audit</a>
+      </div>
+      <!-- Enhanced production targets section -->
+      <div class="production-target-toggle">
+        <button type="button" id="productionTargetsToggle" onclick="toggleProductionTargets()">Show Production Targets</button>
+      </div>
     </div>
     <div class="production-targets" id="productionTargetsPanel" style="display: none;">
       <div class="prod-title">Production Targets for This Month</div>
@@ -827,11 +836,6 @@
       </table>
     </div>
 
-    {% if logged_in_worker %}
-      <div class="logged-in-user">Logged in as: {{ logged_in_worker }}</div>
-    {% else %}
-      <div class="logged-in-user">Not logged in</div>
-    {% endif %}
 
     <!-- Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -862,7 +866,7 @@
     </div>
 
     <!-- Form to Add a New Completed Table -->
-    <form method="POST" action="{{ url_for('bodies') }}" id="body-completion-form" onsubmit="return confirmBodyPaperSheet()">
+    <form class="primary-form" method="POST" action="{{ url_for('bodies') }}" id="body-completion-form" onsubmit="return confirmBodyPaperSheet()">
       <input type="hidden" id="confirm_shortages" name="confirm_shortages" value="">
       <input
         type="hidden"

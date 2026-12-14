@@ -155,9 +155,12 @@
             display: inline-block;
         }
     </style>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page body_pieces pieces">
+    {% include '_work_header.html' %}
     <div class="container">
+        <h1>Count Body Pieces</h1>
         <div style="text-align: center; margin-bottom: 6px; font-size: 1.3em;">
             Max 7ft: <strong style="color: red;">{{ max_7ft }}</strong>
             | Max 6ft: <strong style="color: red;">{{ max_6ft }}</strong>
@@ -210,14 +213,14 @@
             </div>
         </form>
         <div class="button-container">
-            <a href="{{ url_for('home') }}" class="btn">Back to Main Menu</a>
+            <a href="{{ url_for('home') }}" class="menu-button">Back to Main Menu</a>
         </div>
         <div class="button-container">
             <button type="button" class="btn" id="toggleShortcuts">Show Quick Add Shortcuts</button>
         </div>
 
         <div class="key-helper" id="keyHelper">
-            <h3 style="font-size: 2em;">Quick Add (Keyboard Shortcuts)</h3>
+            <h3>Quick Add (Keyboard Shortcuts)</h3>
             <p>Press a key to add 1. Hold <strong>Shift</strong> or <strong>Home</strong> to remove 1.</p>
             {% for color_group in shortcut_groups %}
                 <strong>{{ color_group.color }}:</strong><br>

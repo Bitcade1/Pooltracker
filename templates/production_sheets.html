@@ -50,8 +50,10 @@
             .sheet-header { break-after: avoid; }
         }
     </style>
+    {% if not download %}{% include '_work_head.html' %}{% endif %}
 </head>
-<body>
+<body class="work-page production_sheets">
+    {% if not download %}{% include '_work_header.html' %}{% endif %}
     {% macro delivery_heading(delivery) %}
         <header>
             <h2>{{ delivery.ready_label }}</h2>

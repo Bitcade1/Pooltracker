@@ -1,4 +1,5 @@
-{% extends 'base.html' %}
+{% extends 'work_page.html' %}
+{% set page_theme = 'cnc_queue_manager wide' %}
 
 {% block title %}CNC Queue Manager{% endblock %}
 
@@ -602,7 +603,8 @@
 
 <div class="cnc-manager">
     <header class="manager-header">
-        <h1>CNC Queue Manager</h1>
+        {% from '_production_icons.html' import production_icon %}
+        <h1>{{ production_icon('cnc_queue_manager') }}CNC Queue Manager</h1>
     </header>
 
     <div id="queue-change-alert" class="queue-change-alert" hidden></div>

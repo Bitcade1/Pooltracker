@@ -67,13 +67,15 @@
             background-color: #5a6268;
         }
     </style>
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page predicted_finish simple narrow container-page">
+    {% include '_work_header.html' %}
     <div class="container">
         <h1 class="title">Predicted Finish Date and Time</h1>
 
         <!-- Input form for number of tables planned for the month -->
-        <form method="POST" action="{{ url_for('predicted_finish') }}">
+        <form class="simple-form" method="POST" action="{{ url_for('predicted_finish') }}">
             <div class="form-group">
                 <label for="tables_for_month">Enter Total Number of Pool Tables Planned for This Month:</label>
                 <input type="number" id="tables_for_month" name="tables_for_month" required min="1" placeholder="e.g., 100">

@@ -1,10 +1,12 @@
-{% extends "base.html" %}
+{% extends 'work_page.html' %}
+{% set page_theme = 'fastest_leaderboard rankings container-page' %}
 
 {% block content %}
-<h2>🚀 Fastest Completion Leaderboard</h2>
+<h1>Fastest Completion Leaderboard</h1>
 
 <h3>Top 5 Fastest Top Rails</h3>
-<table border="1" cellpadding="6">
+<div class="work-scroll">
+<table>
     <tr>
         <th>Rank</th>
         <th>Worker</th>
@@ -22,11 +24,13 @@
     </tr>
     {% endfor %}
 </table>
+</div>
 
 <br>
 
 <h3>Top 5 Fastest Pods</h3>
-<table border="1" cellpadding="6">
+<div class="work-scroll">
+<table>
     <tr>
         <th>Rank</th>
         <th>Worker</th>
@@ -44,11 +48,13 @@
     </tr>
     {% endfor %}
 </table>
+</div>
 
 <br>
 
 <h3>Top 5 Fastest Bodies</h3>
-<table border="1" cellpadding="6">
+<div class="work-scroll">
+<table>
     <tr>
         <th>Rank</th>
         <th>Worker</th>
@@ -66,4 +72,5 @@
     </tr>
     {% endfor %}
 </table>
+</div>
 {% endblock %}

@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage MDF Inventory - Admin</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page manage_mdf_inventory simple narrow container-page">
+    {% include '_work_header.html' %}
     <div class="container">
         <h1>Manage MDF Inventory</h1>
 
@@ -22,7 +24,7 @@
         {% endwith %}
 
         <!-- Form to Add MDF to Current Inventory -->
-        <form method="POST" action="{{ url_for('manage_mdf_inventory') }}">
+        <form class="simple-form" method="POST" action="{{ url_for('manage_mdf_inventory') }}">
             <h2>Current Inventory</h2>
             <p>Plain MDF: {{ inventory.plain_mdf }}</p>
             <p>Black MDF: {{ inventory.black_mdf }}</p>

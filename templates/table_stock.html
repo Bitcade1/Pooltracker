@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Table Stock - Pool Table Tracker</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  <!-- Select2 CSS (if needed) -->
-  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-  <!-- Font Awesome for collapse icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
   <style>
       .container {
           max-width: 1200px;
@@ -158,10 +154,6 @@
           padding: 10px;
           border-spacing: 10px;
       }
-      .section-indicator {
-          font-size: 1.2em;
-          font-weight: bold;
-      }
       .section-count {
           font-size: 0.9em;
           background-color: white;
@@ -219,20 +211,13 @@
           border-top: none;
       }
   </style>
-  <!-- jQuery -->
-  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-  <!-- Select2 JS (if needed) -->
-  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+  {% include '_work_head.html' %}
 </head>
-<body>
+<body class="work-page table_stock stock container-page wide">
+    {% include '_work_header.html' %}
   <div class="container">
     <h1>Pool Table Stock Management</h1>
     
-    {% if logged_in_worker %}
-      <div class="logged-in-user">Logged in as: {{ logged_in_worker }}</div>
-    {% else %}
-      <div class="logged-in-user">Not logged in</div>
-    {% endif %}
     
     <!-- Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -246,13 +231,12 @@
     {% endwith %}
 
     <!-- TABLE STOCK LOG -->
-    <div class="section-header" id="stock-log-header">
+    <button type="button" class="section-header" id="stock-log-header" aria-expanded="false" aria-controls="stock-log-content">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="stock-log-indicator"></i>
         Recent Stock Log
         <span class="section-count">{{ recent_stock_logs|length }}</span>
       </span>
-    </div>
+    </button>
     <div class="section-content" id="stock-log-content">
       {% if recent_stock_logs %}
         <table class="log-table">
@@ -294,15 +278,14 @@
     </div>
     
     <!-- 1. TABLE BODIES SECTION -->
-    <div class="section-header" id="bodies-header">
+    <button type="button" class="section-header" id="bodies-header" aria-expanded="false" aria-controls="bodies-content">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="bodies-indicator"></i> 
         Table Bodies
         <span class="section-count">
           {{ total_bodies }}
         </span>
       </span>
-    </div>
+    </button>
     <div class="section-content" id="bodies-content">
       <table>
         <thead>
@@ -393,15 +376,14 @@
     </div>
     
     <!-- 2. TOP RAILS SECTION -->
-    <div class="section-header" id="top-rails-header">
+    <button type="button" class="section-header" id="top-rails-header" aria-expanded="false" aria-controls="top-rails-content">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="top-rails-indicator"></i> 
         Top Rails
         <span class="section-count">
           {{ total_rails }}
         </span>
       </span>
-    </div>
+    </button>
     <div class="section-content" id="top-rails-content">
       <table>
         <thead>
@@ -468,15 +450,14 @@
     </div>
     
     <!-- 3. CUSHION SETS SECTION -->
-    <div class="section-header" id="cushions-header">
+    <button type="button" class="section-header" id="cushions-header" aria-expanded="false" aria-controls="cushions-content">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="cushions-indicator"></i> 
         Cushion Sets
         <span class="section-count">
           {{ total_cushions }}
         </span>
       </span>
-    </div>
+    </button>
     <div class="section-content" id="cushions-content">
       <table>
         <thead>
@@ -526,9 +507,8 @@
     
     <!-- 4. OTHER COMPONENTS SECTION (if any) -->
     {% if other_data %}
-    <div class="section-header" id="other-header">
+    <button type="button" class="section-header" id="other-header" aria-expanded="false" aria-controls="other-content">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="other-indicator"></i> 
         Other Components
         <span class="section-count">
           {% set header_total_other = 0 %}
@@ -538,7 +518,7 @@
           {{ header_total_other }}
         </span>
       </span>
-    </div>
+    </button>
     <div class="section-content" id="other-content">
       <table>
         <thead>
@@ -574,12 +554,11 @@
       <input type="password" id="stock-cost-password" placeholder="Enter password to view stock cost">
       <button id="stock-cost-submit" class="button">Submit</button>
     </div>
-    <div class="section-header" id="stock-cost-header" style="display:none;">
+    <button type="button" class="section-header" id="stock-cost-header" aria-expanded="false" aria-controls="stock-cost-content" style="display:none;">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="stock-cost-indicator"></i> 
         Stock Cost
       </span>
-    </div>
+    </button>
     <div class="section-content" id="stock-cost-content" style="display:none;">
       <table>
         <thead>
@@ -643,12 +622,11 @@
     </div>
     
     <!-- NEW: Complete Table Requirements Panel -->
-    <div class="section-header" id="complete-table-header">
+    <button type="button" class="section-header" id="complete-table-header" aria-expanded="false" aria-controls="complete-table-content">
       <span>
-        <i class="fas fa-caret-right section-indicator" id="complete-table-indicator"></i> 
         What do we need to make to make complete table
       </span>
-    </div>
+    </button>
     <div class="section-content" id="complete-table-content">
       <h3>Component Deficits by Size & Color</h3>
       <table>
@@ -735,142 +713,57 @@
     </div>
     
     <div style="text-align: center; margin-top: 30px;">
-      <a href="{{ url_for('admin') }}" class="button">Back to Admin</a>
+      <a href="{{ url_for('admin') }}" class="menu-button">Back to Admin</a>
     </div>
   </div>
 
   <script>
-    $(document).ready(function() {
-      // Store open/closed states of sections
-      let sectionStates = {};
-      
-      // Function to toggle section visibility with accordion behavior
-      function toggleSection(headerID, contentID, indicatorID) {
-        $('#' + headerID).click(function() {
-          // Close all other sections first (accordion behavior)
-          $('.section-content').removeClass('active');
-          $('.section-indicator').removeClass('fa-caret-down').addClass('fa-caret-right');
-          
-          // Then toggle the clicked section
-          $('#' + contentID).toggleClass('active');
-          
-          // Toggle the indicator icon
-          if ($('#' + contentID).hasClass('active')) {
-            $('#' + indicatorID).removeClass('fa-caret-right').addClass('fa-caret-down');
-            
-            // Update section states
-            Object.keys(sectionStates).forEach(key => {
-              sectionStates[key] = (key === contentID);
-            });
-          } else {
-            $('#' + indicatorID).removeClass('fa-caret-down').addClass('fa-caret-right');
-            sectionStates[contentID] = false;
-          }
-          
-          // Save section states to localStorage
-          localStorage.setItem('sectionStates', JSON.stringify(sectionStates));
-        });
-      }
-      
-      // Initialize togglable sections
-      toggleSection('stock-log-header', 'stock-log-content', 'stock-log-indicator');
-      toggleSection('bodies-header', 'bodies-content', 'bodies-indicator');
-      toggleSection('top-rails-header', 'top-rails-content', 'top-rails-indicator');
-      toggleSection('cushions-header', 'cushions-content', 'cushions-indicator');
-      {% if other_data %}
-      toggleSection('other-header', 'other-content', 'other-indicator');
-      {% endif %}
-      toggleSection('complete-table-header', 'complete-table-content', 'complete-table-indicator');
-      toggleSection('stock-cost-header', 'stock-cost-content', 'stock-cost-indicator');
+    const headers = document.querySelectorAll('.section-header[aria-controls]');
 
-      // Restore section states from localStorage
-      if (localStorage.getItem('sectionStates')) {
-        sectionStates = JSON.parse(localStorage.getItem('sectionStates'));
-        
-        // Apply stored states
-        for (const [sectionId, isOpen] of Object.entries(sectionStates)) {
-          if (isOpen) {
-            $('#' + sectionId).addClass('active');
-            
-            // Update indicator
-            let indicatorId = sectionId.replace('content', 'indicator');
-            $('#' + indicatorId).removeClass('fa-caret-right').addClass('fa-caret-down');
-          }
-        }
-      } else {
-        // Default: Open the bodies section
-        $('#bodies-content').addClass('active');
-        $('#bodies-indicator').removeClass('fa-caret-right').addClass('fa-caret-down');
-        sectionStates['bodies-content'] = true;
-        localStorage.setItem('sectionStates', JSON.stringify(sectionStates));
+    function showSection(id) {
+      for (const header of headers) {
+        const panel = document.getElementById(header.getAttribute('aria-controls'));
+        const open = panel.id === id && header.style.display !== 'none';
+        header.setAttribute('aria-expanded', String(open));
+        panel.classList.toggle('active', open);
       }
+    }
 
-      // Detect form submission and store position
-      $('.stock-form').on('submit', function(e) {
-        // Get the current section we're in from the hidden field
-        const currentSection = $(this).find('input[name="current_section"]').val();
-        
-        // Store current position, active section, and form data
-        sessionStorage.setItem('scrollPosition', $(window).scrollTop());
-        sessionStorage.setItem('activeSection', currentSection);
-        sessionStorage.setItem('formId', this.id);
+    for (const header of headers) {
+      header.addEventListener('click', () => {
+        const id = header.getAttribute('aria-expanded') === 'true' ? '' : header.getAttribute('aria-controls');
+        showSection(id);
+        // Never reopen the stock log or password-gated panel on a fresh visit.
+        localStorage.setItem('stockSection', ['stock-log-content', 'stock-cost-content'].includes(id) ? '' : id);
       });
+    }
 
-      // Restore position after page load
-      if (sessionStorage.getItem('scrollPosition') !== null) {
-        // Open the active section first if needed
-        const activeSection = sessionStorage.getItem('activeSection');
-        if (activeSection && !$('#' + activeSection).hasClass('active')) {
-          $('#' + activeSection).addClass('active');
-          const indicatorId = activeSection.replace('content', 'indicator');
-          $('#' + indicatorId).removeClass('fa-caret-right').addClass('fa-caret-down');
-        }
-        
-        // Scroll to the saved position
-        const scrollPos = parseInt(sessionStorage.getItem('scrollPosition'));
-        
-        // Use setTimeout to ensure scrolling happens after DOM is fully loaded
-        setTimeout(function() {
-          $(window).scrollTop(scrollPos);
-          
-          // Highlight the form that was submitted
-          const formId = sessionStorage.getItem('formId');
-          if (formId) {
-            $('#' + formId).find('input[type="number"]').css({
-              'border': '2px solid #4CAF50',
-              'background-color': '#e8f5e9'
-            });
-            
-            // Clear highlight after 2 seconds
-            setTimeout(function() {
-              $('#' + formId).find('input[type="number"]').css({
-                'border': '1px solid #ddd',
-                'background-color': ''
-              });
-            }, 2000);
-          }
-          
-          // Clear storage after use
-          sessionStorage.removeItem('scrollPosition');
-          sessionStorage.removeItem('activeSection');
-          sessionStorage.removeItem('formId');
-        }, 100);
-      }
+    document.querySelectorAll('.stock-form').forEach(form => {
+      form.addEventListener('submit', () => {
+        sessionStorage.setItem('stockScroll', String(window.scrollY));
+        sessionStorage.setItem('stockForm', form.id);
+      });
+    });
+    const savedForm = document.getElementById(sessionStorage.getItem('stockForm') || '');
+    showSection(savedForm?.elements.current_section.value ?? localStorage.getItem('stockSection') ?? 'bodies-content');
+    if (savedForm) {
+      window.scrollTo(0, Number(sessionStorage.getItem('stockScroll')));
+      savedForm.classList.add('updated');
+      setTimeout(() => savedForm.classList.remove('updated'), 2000);
+    }
+    sessionStorage.removeItem('stockScroll');
+    sessionStorage.removeItem('stockForm');
 
-      // Handle password protection for Stock Cost panel
-      $("#stock-cost-submit").click(function() {
-        var entered = $("#stock-cost-password").val();
+    document.getElementById('stock-cost-submit').addEventListener('click', function() {
+        var entered = document.getElementById('stock-cost-password').value;
         if(entered === "cost123") {
-          $("#stock-cost-access").hide();
-          $("#stock-cost-header").show();
-          $("#stock-cost-content").show().addClass('active');
-          $('#stock-cost-indicator').removeClass('fa-caret-right').addClass('fa-caret-down');
-          sectionStates['stock-cost-content'] = true;
-          localStorage.setItem('sectionStates', JSON.stringify(sectionStates));
+          document.getElementById('stock-cost-access').style.display = 'none';
+          document.getElementById('stock-cost-header').style.display = '';
+          document.getElementById('stock-cost-content').style.display = '';
+          showSection('stock-cost-content');
         } else {
           alert("Incorrect password!");
         }
-      });
     });
   </script>
 </body>

@@ -96,8 +96,10 @@
             updateCountDisplay();
         }
     </script>
+    {% include '_work_head.html' %}
 </head>
-<body onload="initializeHardwareForm()">
+<body class="work-page counting_hardware count-form container-page" onload="initializeHardwareForm()">
+    {% include '_work_header.html' %}
     <div class="container hardware-container">
         <h1>Counting Hardware</h1>
 

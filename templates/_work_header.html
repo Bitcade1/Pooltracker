@@ -1,0 +1,29 @@
+{% from '_tracker_ui.html' import brand, icon %}
+<header class="tracker-nav work-nav">
+    <div class="tracker-width">
+        {{ brand() }}
+        <div class="work-links">
+            {% if logged_in_worker %}
+                <span class="work-user">{{ icon('worker') }}{{ logged_in_worker }}</span>
+            {% endif %}
+            <details class="work-shortcuts">
+                <summary>{{ icon('overview') }}Quick links</summary>
+                <nav aria-label="Quick links">
+                    {% for endpoint, title in [
+                        ('bodies', 'Bodies'), ('pods', 'Pods'), ('top_rails', 'Top Rails'),
+                        ('counting_cushions', 'Making Cushions'), ('cnc_queue_manager', 'CNC Queue Manager'),
+                        ('inventory', 'Inventory'), ('monthly_build_list', 'Monthly Body List'),
+                        ('production_sheets', 'Production Sheets'), ('invoice_packaging', 'Invoice Packaging'),
+                        ('invoice_generator', 'Invoice Generator'), ('bonus_goals', 'Bonus Goals'),
+                        ('cushion_production_admin', 'Cushion Admin'), ('body_dashboard_view', 'Body Dashboard'),
+                        ('pod_dashboard_view', 'Pod Dashboard'), ('top_rail_dashboard_view', 'Top Rail Dashboard'),
+                        ('cnc_dashboard', 'CNC Dashboard')
+                    ] %}
+                        <a href="{{ url_for(endpoint) }}">{{ title }}</a>
+                    {% endfor %}
+                </nav>
+            </details>
+            <a class="work-home" href="{{ url_for('home') }}">{{ icon('home') }}Main Menu</a>
+        </div>
+    </div>
+</header>

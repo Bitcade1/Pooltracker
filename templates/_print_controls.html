@@ -1,0 +1,26 @@
+{# Only the browser toolbar is branded. Keep the document and print sizes independent. #}
+<style media="screen">
+    body { background: #f3f6fa; }
+    body :is(.print-controls, .toolbar) {
+        background: #11263b;
+        color: #fff;
+        padding: 14px 18px;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        flex-wrap: wrap;
+        box-sizing: border-box;
+        border-radius: 12px;
+        font: 600 15px/1.4 "Segoe UI", Arial, sans-serif;
+    }
+    body :is(.print-controls, .toolbar) button, body .print-controls button.primary {
+        color: #0b3140;
+        background: #66e1cd;
+        border: none;
+        border-radius: 8px;
+        padding: 11px 16px;
+        font: inherit;
+    }
+    body :is(.print-controls, .toolbar) a { color: #fff; background: #27465e; border-radius: 8px; padding: 10px 14px; }
+    body .print-controls .instruction { color: #d2dfec; font-size: 14px; }
+</style>
