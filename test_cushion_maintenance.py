@@ -111,3 +111,27 @@ class CushionMaintenanceTests(unittest.TestCase):
         self.assertEqual(['Tester', 'Tester'], [row.worker for row in tracker.CushionMaintenanceChange.query])
         self.assertEqual(1, tracker.CushionWorkflowLog.query.count())
         self.assertEqual(0, tracker.CushionWorkflowCount.query.count())
+
+    def test_admin_panels_start_closed_and_share_changes_with_counting(self):
+        url = '/cushion_production_admin?batch=all'
+        self.add_log(9, 8)
+        tracker.db.session.commit()
+        page = self.client.get(url)
+        self.assertEqual(200, page.status_code)
+        self.assertEqual(10, page.data.count(b'<details class="admin-panel'))
+        self.assertEqual(len(tracker.CUSHION_WORKFLOW_STAGES), page.data.count(b'<details class="stage-panel"'))
+        self.assertNotRegex(page.data, rb'<details\b[^>]*\bopen\b')
+        self.assertEqual(17, page.data.count(b'name="item_key"'))
+        with self.client.session_transaction() as login:
+            token = login['cushion_maintenance_token']
+        saved = self.client.post(url, data={
+            'action': 'maintenance_change', 'maintenance_token': token,
+            'item_key': 'jig_7ft_1_6', 'change_date': '2026-12-13',
+        }, follow_redirects=True)
+        self.assertEqual(url, saved.history[0].location)
+        self.assertIn(b'Recorded 1 maintenance change', saved.data)
+        self.assertNotRegex(saved.data, rb'<details\b[^>]*\bopen\b')
+        for page in (saved, self.client.get('/counting_cushions')):
+            self.assertIn(b'data-item="jig_7ft_1_6"', page.data)
+            self.assertIn(b'9 so far', page.data)
+        self.assertEqual(1, tracker.CushionMaintenanceChange.query.count())
