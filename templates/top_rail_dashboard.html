@@ -623,7 +623,7 @@
 
         .bonus-head h3,
         .panel h3 { font-size: clamp(18px, 2.55vh, 28px); }
-        .bonus-grid { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+        .bonus-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
         .bonus-link { padding: .45vh .8vw; font-size: clamp(13px, 1.6vh, 16px); }
         .bonus-card { padding: .65vh .7vw; gap: .45vh; }
         .bonus-worker { font-size: clamp(15px, 1.95vh, 22px); }
@@ -675,9 +675,13 @@
     @media (min-width: 960px) and (max-width: 1100px) {
         .part-card .part-stock { grid-row: 1; }
         .part-card .part-footnote { grid-column: 1 / -1; }
+        .part-card { padding: 2px 4px; gap: 1px 4px; }
+        .bonus-worker { font-size: 14px; gap: 4px; }
+        .stat-card.summary-card .stat-value { font-size: 6vh; }
+        .stat-card.average-time .stat-value { font-size: 7vh; }
     }
 
-    @media (min-width: 960px) and (max-height: 700px) {
+    @media (min-width: 960px) and (max-height: 740px) {
         .bonus-panel {
             display: grid;
             grid-template-columns: 185px 1fr;
