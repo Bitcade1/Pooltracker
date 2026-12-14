@@ -1,0 +1,46 @@
+body {
+    display: block;
+    margin: 0;
+    background: #f3f6fa;
+    color: #152940;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+.tracker-width, .tracker-width * { box-sizing: border-box; }
+.tracker-width { width: min(1160px, 94%); margin: auto; }
+.tracker-width .icon { width: 20px; height: 20px; flex: none; }
+.tracker-width a { text-decoration: none; }
+.tracker-width :focus-visible { outline: 3px solid #2388d9; outline-offset: 2px; }
+.tracker-width :is(button, select, input) { font-family: inherit; }
+.tracker-width form { margin: 0; }
+.tracker-width a, .tracker-width summary { transition: background .15s ease; }
+
+.tracker-nav { background: #11263b; color: #fff; }
+.tracker-nav .tracker-width, .tracker-nav a {
+    display: flex;
+    align-items: center;
+}
+.tracker-nav .tracker-width { min-height: 72px; justify-content: space-between; gap: 16px; }
+.tracker-nav a {
+    gap: 8px;
+    padding: 0 14px;
+    min-height: 40px;
+    border-radius: 8px;
+    color: #e4edf7;
+    font-size: .94rem;
+    font-weight: 600;
+}
+.tracker-nav .brand {
+    padding: 0;
+    gap: 12px;
+    color: white;
+    font-size: 1.18rem;
+    font-weight: 700;
+    letter-spacing: -.025em;
+}
+.brand svg { color: #5be0cb; }
+
+@media (max-width: 760px) {
+    .tracker-width { width: calc(100% - 28px); }
+    .brand svg { width: 31px; height: 29px; }
+}

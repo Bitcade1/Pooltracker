@@ -1,279 +1,108 @@
+{% from '_tracker_ui.html' import brand, icon %}
+{% from '_production_icons.html' import production_icon %}
+
+{% set sections = [
+    ('production', 'Production Logging', 'Log builds and manage the CNC queue', [
+        ('bodies', 'Building a Body'),
+        ('top_rails', 'Building a Top Rail'),
+        ('pods', 'Building a Pod'),
+        ('counting_cushions', 'Making Cushions'),
+        ('cnc_queue_manager', 'CNC Queue Manager'),
+    ]),
+    ('stock', 'Stock Control', 'Count parts, hardware and materials', [
+        ('counting_3d_printing_parts', 'Logging Manufactured Parts'),
+        ('counting_hardware', 'Consumable Hardware Stock'),
+        ('counting_chinese_parts', 'Parts From China'),
+        ('counting_gullies', 'Making Gullies'),
+        ('body_pieces', 'Body Pieces'),
+        ('top_rail_pieces', 'Top Rail Pieces'),
+        ('counting_laminate', 'Laminate'),
+    ]),
+    ('planning', 'Planning & Forecasting', 'Plan builds, materials and orders', [
+        ('monthly_build_list', 'Monthly Body List'),
+        ('production_sheets', 'Production Sheets'),
+        ('material_calculator', 'Material Calculator'),
+        ('sales_extrapolation', 'Sales Extrapolation'),
+        ('predicted_finish', 'Predicted Finish'),
+        ('order_chinese_parts', 'Chinese Parts Planning'),
+    ]),
+    ('overview', 'Dashboards', 'Track output and compare production', [
+        ('dashboard', 'Production Dashboard'),
+        ('production_comparison', 'Production Comparison'),
+        ('body_dashboard_view', 'Body Dashboard'),
+        ('pod_dashboard_view', 'Pod Dashboard'),
+        ('top_rail_dashboard_view', 'Top Rail Dashboard'),
+        ('cnc_dashboard', 'CNC Dashboard'),
+        ('counting_cut_36mm_wood', '36mm CNC Dashboard'),
+    ]),
+    ('admin', 'Admin', 'Manage inventory, targets and settings', [
+        ('inventory', 'Inventory'),
+        ('working_days', 'Number of Working Days'),
+        ('admin', 'Admin Centre'),
+        ('production_schedule', 'Monthly Size Targets'),
+        ('invoice_packaging', 'Invoice Packaging Planner'),
+        ('invoice_generator', 'Invoice Generator'),
+        ('bonus_goals', 'Bonus Goals'),
+        ('cushion_production_admin', 'Cushion Production Admin'),
+        ('table_stock', 'Table Stock'),
+        ('stock_costs', 'Stock Cost Dashboard'),
+        ('api_documentation', 'API Documentation'),
+    ]),
+] %}
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Main Menu - Pool Table Tracker</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-    <style>
-        body {
-            display: block;
-            align-items: stretch;
-            justify-content: flex-start;
-            min-height: 100vh;
-            background: #f4f6f8;
-            color: #172033;
-        }
-
-        .menu-shell {
-            width: min(1420px, calc(100% - 28px));
-            margin: 0 auto;
-            padding: 22px 0 34px;
-        }
-
-        .menu-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            flex-wrap: wrap;
-            margin-bottom: 18px;
-            padding: 18px 20px;
-            border: 1px solid #dbe4ef;
-            border-radius: 12px;
-            background: #ffffff;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-        }
-
-        .menu-title {
-            margin: 0;
-            color: #0f172a;
-            font-size: clamp(2rem, 4vw, 3.4rem);
-            line-height: 1;
-        }
-
-        .menu-subtitle {
-            margin: 8px 0 0;
-            color: #64748b;
-            font-size: 1.05rem;
-            font-weight: 800;
-        }
-
-        .worker-pill {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 42px;
-            padding: 0 14px;
-            border-radius: 999px;
-            background: #ecfdf5;
-            color: #14532d;
-            font-weight: 900;
-            white-space: nowrap;
-        }
-
-        .menu-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px;
-            align-items: start;
-        }
-
-        details.menu-section {
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            background: #ffffff;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
-            overflow: hidden;
-        }
-
-        .section-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 18px 18px 14px;
-            background: #e8eef5;
-            border-bottom: 1px solid #e2e8f0;
-            box-shadow: inset 6px 0 0 #1d4ed8;
-            cursor: pointer;
-            list-style: none;
-        }
-
-        .section-head::-webkit-details-marker {
-            display: none;
-        }
-
-        .section-title {
-            margin: 0;
-            color: #1d4ed8;
-            font-size: clamp(1.65rem, 2.6vw, 2.4rem);
-            font-weight: 900;
-            line-height: 1.05;
-            letter-spacing: 0.01em;
-        }
-
-        .section-head::after {
-            content: "+";
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 34px;
-            height: 34px;
-            border-radius: 999px;
-            background: #ffffff;
-            color: #1d4ed8;
-            font-size: 1.5rem;
-            font-weight: 900;
-            flex: 0 0 auto;
-        }
-
-        details.menu-section[open] .section-head::after {
-            content: "-";
-        }
-
-        .menu-links {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 10px;
-            padding: 14px;
-        }
-
-        .menu-link {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            min-height: 64px;
-            padding: 12px 14px;
-            border: 1px solid #dbe4ef;
-            border-radius: 10px;
-            background: #ffffff;
-            color: #172033;
-            text-decoration: none;
-            font-size: 1.06rem;
-            font-weight: 900;
-            line-height: 1.15;
-            transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
-        }
-
-        .menu-link:hover {
-            border-color: #1d4ed8;
-            background: #eff6ff;
-            transform: translateY(-1px);
-        }
-
-        .menu-link::after {
-            content: ">";
-            color: #94a3b8;
-            font-weight: 900;
-        }
-
-        @media (max-width: 980px) {
-            .menu-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 620px) {
-            .menu-shell {
-                width: calc(100% - 18px);
-                padding-top: 10px;
-            }
-
-            .menu-header {
-                padding: 15px;
-            }
-
-            .worker-pill {
-                width: 100%;
-            }
-
-            .menu-links {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tracker-ui.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+    <script src="{{ url_for('static', filename='home.js') }}" defer></script>
 </head>
 <body>
-    <main class="menu-shell">
-        <header class="menu-header">
-            <div>
-                <h1 class="menu-title">Pool Table Tracker</h1>
-                <p class="menu-subtitle">Choose the area you want to update or view.</p>
-            </div>
+    <header class="tracker-nav">
+        <div class="tracker-width">
+            {{ brand() }}
             {% if logged_in_worker %}
-                <div class="worker-pill">Logged in as {{ logged_in_worker }}</div>
+                <div class="account">
+                    <span class="worker">{{ icon('worker') }}<span>Logged in as <strong>{{ logged_in_worker }}</strong></span></span>
+                    <a class="logout" href="{{ url_for('logout') }}">{{ icon('logout') }}Log out</a>
+                </div>
             {% endif %}
-        </header>
-
-        <section class="menu-grid" aria-label="Main menu">
-            <details class="menu-section" open>
-                <summary class="section-head">
-                    <h2 class="section-title">Production Logging</h2>
-                </summary>
-                <div class="menu-links">
-                    <a class="menu-link" href="{{ url_for('bodies') }}">Building a Body</a>
-                    <a class="menu-link" href="{{ url_for('top_rails') }}">Building a Top Rail</a>
-                    <a class="menu-link" href="{{ url_for('pods') }}">Building a Pod</a>
-                    <a class="menu-link" href="{{ url_for('counting_cushions') }}">Making Cushions</a>
-                    <a class="menu-link" href="{{ url_for('cnc_queue_manager') }}">CNC Queue Manager</a>
-                </div>
-            </details>
-
-            <details class="menu-section">
-                <summary class="section-head">
-                    <h2 class="section-title">Stock Control</h2>
-                </summary>
-                <div class="menu-links">
-                    <a class="menu-link" href="{{ url_for('counting_3d_printing_parts') }}">Logging Manufactured Parts</a>
-                    <a class="menu-link" href="{{ url_for('counting_hardware') }}">Consumable Hardware Stock</a>
-                    <a class="menu-link" href="{{ url_for('counting_chinese_parts') }}">Parts From China</a>
-                    <a class="menu-link" href="{{ url_for('counting_gullies') }}">Making Gullies</a>
-                    <a class="menu-link" href="{{ url_for('body_pieces') }}">Body Pieces</a>
-                    <a class="menu-link" href="{{ url_for('top_rail_pieces') }}">Top Rail Pieces</a>
-                    <a class="menu-link" href="{{ url_for('counting_laminate') }}">Laminate</a>
-                </div>
-            </details>
-
-            <details class="menu-section">
-                <summary class="section-head">
-                    <h2 class="section-title">Planning &amp; Forecasting</h2>
-                </summary>
-                <div class="menu-links">
-                    <a class="menu-link" href="{{ url_for('monthly_build_list') }}">Monthly Body List</a>
-                    <a class="menu-link" href="{{ url_for('production_sheets') }}">Production Sheets</a>
-                    <a class="menu-link" href="{{ url_for('material_calculator') }}">Material Calculator</a>
-                    <a class="menu-link" href="{{ url_for('sales_extrapolation') }}">Sales Extrapolation</a>
-                    <a class="menu-link" href="{{ url_for('predicted_finish') }}">Predicted Finish</a>
-                    <a class="menu-link" href="{{ url_for('order_chinese_parts') }}">Chinese Parts Planning</a>
-                </div>
-            </details>
-
-            <details class="menu-section">
-                <summary class="section-head">
-                    <h2 class="section-title">Dashboards</h2>
-                </summary>
-                <div class="menu-links">
-                    <a class="menu-link" href="{{ url_for('dashboard') }}">Production Dashboard</a>
-                    <a class="menu-link" href="{{ url_for('production_comparison') }}">Production Comparison</a>
-                    <a class="menu-link" href="{{ url_for('body_dashboard_view') }}">Body Dashboard</a>
-                    <a class="menu-link" href="{{ url_for('pod_dashboard_view') }}">Pod Dashboard</a>
-                    <a class="menu-link" href="{{ url_for('top_rail_dashboard_view') }}">Top Rail Dashboard</a>
-                    <a class="menu-link" href="{{ url_for('cnc_dashboard') }}">CNC Dashboard</a>
-                    <a class="menu-link" href="{{ url_for('counting_cut_36mm_wood') }}">36mm CNC Dashboard</a>
-                </div>
-            </details>
-
-            <details class="menu-section">
-                <summary class="section-head">
-                    <h2 class="section-title">Admin</h2>
-                </summary>
-                <div class="menu-links">
-                    <a class="menu-link" href="{{ url_for('inventory') }}">Inventory</a>
-                    <a class="menu-link" href="{{ url_for('working_days') }}">Number of Working Days</a>
-                    <a class="menu-link" href="{{ url_for('admin') }}">Admin Centre</a>
-                    <a class="menu-link" href="{{ url_for('production_schedule') }}">Monthly Size Targets</a>
-                    <a class="menu-link" href="{{ url_for('invoice_packaging') }}">Invoice Packaging Planner</a>
-                    <a class="menu-link" href="{{ url_for('invoice_generator') }}">Invoice Generator</a>
-                    <a class="menu-link" href="{{ url_for('bonus_goals') }}">Bonus Goals</a>
-                    <a class="menu-link" href="{{ url_for('cushion_production_admin') }}">Cushion Production Admin</a>
-                    <a class="menu-link" href="{{ url_for('table_stock') }}">Table Stock</a>
-                    <a class="menu-link" href="{{ url_for('stock_costs') }}">Stock Cost Dashboard</a>
-                    <a class="menu-link" href="{{ url_for('api_documentation') }}">API Documentation</a>
-                </div>
-            </details>
-        </section>
+        </div>
+    </header>
+    <main class="tracker-width">
+        <div class="menu-heading">
+            <h1>Main Menu</h1>
+            <div class="menu-search" hidden>
+                {{ icon('search') }}
+                <input type="search" id="menu-search" aria-label="Search pages" autocomplete="off" placeholder="Search pages...">
+                <button type="button" aria-label="Clear search" hidden>&times;</button>
+            </div>
+        </div>
+        <p id="search-status" role="status"></p>
+        <nav aria-label="Main menu">
+            {% for symbol, title, description, pages in sections %}
+                <details class="menu-section {{ symbol }}"{% if symbol == 'production' %} open{% endif %}>
+                    <summary>
+                        <span class="section-icon">{{ icon(symbol) }}</span>
+                        <span class="section-title">{{ title }}</span>
+                        <span class="description">{{ description }}</span>
+                        <span class="page-count">{{ pages|length }} pages</span>
+                    </summary>
+                    <div class="menu-links">
+                        {% for endpoint, label in pages %}
+                            <a class="menu-link" href="{{ url_for(endpoint) }}">
+                                {% if symbol == 'production' %}{{ production_icon(endpoint) }}{% endif %}
+                                <span>{{ label }}</span>
+                                {{ icon('arrow') }}
+                            </a>
+                        {% endfor %}
+                    </div>
+                </details>
+            {% endfor %}
+        </nav>
     </main>
 </body>
 </html>

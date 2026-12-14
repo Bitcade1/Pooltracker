@@ -1,10 +1,3 @@
-body {
-    display: block;
-    background: #f3f6fa;
-    color: #152940;
-    font-family: "Segoe UI", Arial, sans-serif;
-    font-variant-numeric: tabular-nums;
-}
 .site-header, .site-footer { display: none; }
 .container {
     width: 100%;
@@ -16,42 +9,13 @@ body {
     border-radius: 0;
     text-align: left;
 }
-.admin-width, .admin-width * { box-sizing: border-box; }
-.admin-width { width: min(1160px, 94%); margin: auto; }
-.admin-width .icon { width: 20px; height: 20px; flex: none; }
-.admin-width a { text-decoration: none; }
-.admin-width :focus-visible { outline: 3px solid #2388d9; outline-offset: 2px; }
-.admin-width :is(button, select, input) { font-family: inherit; }
-.admin-width form { margin: 0; }
-.admin-width a, .admin-width summary { transition: background .15s ease; }
 
 /* Navigation and batch filter */
-.admin-nav { background: #11263b; color: #fff; }
-.admin-nav .admin-width, .head-actions, .admin-nav a, .page-head, .page-head h1,
-.page-head form, .page-head label, .reconcile-row {
+.head-actions, .page-head, .page-head h1, .page-head form, .page-head label, .reconcile-row {
     display: flex;
     align-items: center;
 }
-.admin-nav .admin-width, .page-head { justify-content: space-between; gap: 16px; }
-.admin-nav .admin-width { min-height: 72px; }
-.admin-nav a {
-    gap: 8px;
-    padding: 0 14px;
-    min-height: 40px;
-    border-radius: 8px;
-    color: #e4edf7;
-    font-size: .94rem;
-    font-weight: 600;
-}
-.admin-nav .brand {
-    padding: 0;
-    gap: 12px;
-    color: white;
-    font-size: 1.18rem;
-    font-weight: 700;
-    letter-spacing: -.025em;
-}
-.brand svg { color: #5be0cb; }
+.page-head { justify-content: space-between; gap: 16px; }
 .head-actions { gap: 6px; }
 .head-actions .icon { width: 18px; height: 18px; }
 .head-actions a:hover { background: #253d54; }
@@ -307,9 +271,7 @@ body {
     .bonus-time-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-    .admin-width { width: calc(100% - 28px); }
-    .admin-nav .admin-width { flex-direction: column; align-items: flex-start; padding: 12px 0; gap: 8px; }
-    .brand svg { width: 31px; height: 29px; }
+    .tracker-nav .tracker-width { flex-direction: column; align-items: flex-start; padding: 12px 0; gap: 8px; }
     .head-actions { width: 100%; justify-content: space-between; gap: 4px; }
     .head-actions a, .head-actions .counting-link { padding: 0 9px; margin: 0; font-size: .875rem; }
     .page-head { align-items: stretch; flex-direction: column; gap: 14px; padding: 20px 0 16px; }

@@ -2,25 +2,7 @@
 
 {% block title %}Cushion Production Admin{% endblock %}
 
-{% macro icon(name) -%}
-    {% set paths = {
-        'home': 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
-        'history': 'M3 5v5h5M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2',
-        'arrow': 'M4 12h16m-6-6 6 6-6 6',
-        'overview': 'M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z',
-        'counts': 'M4 20V10h3v10zM11 20V4h3v16zM18 20v-7h3v7z',
-        'batches': 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
-        'sets': 'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6',
-        'maintenance': 'M21 7a6 6 0 0 1-7.7 7.5L6.5 21a2.5 2.5 0 0 1-3.5-3.5l6.6-6.8A6 6 0 0 1 17 3l-4 4 4 4z',
-        'stock': 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
-        'air': 'M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3',
-        'bonus': 'M20 10a8 8 0 1 1-5-6M10 6v5l3 2M19 3v6m-3-3h6',
-        'timing': 'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0M9 2h6m-3 0v4m6 2 2-2m-8 8 3-4',
-        'log': 'M4 5h.5M9 5h12M4 12h.5M9 12h12M4 19h.5M9 19h12'
-    } %}
-    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>
-{%- endmacro %}
+{% from '_tracker_ui.html' import brand, icon %}
 
 {% macro admin_heading(symbol, title, description, detail) -%}
     <span class="panel-icon">{{ icon(symbol) }}</span>
@@ -30,18 +12,11 @@
 {%- endmacro %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='tracker-ui.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='cushion-admin.css') }}">
-<nav class="admin-nav" aria-label="Cushion production navigation">
-    <div class="admin-width">
-        <a class="brand" href="{{ url_for('home') }}">
-            <svg width="38" height="34" viewBox="0 0 38 34" fill="currentColor" aria-hidden="true">
-                <path d="M16 4a3.5 3.5 0 0 1 6 0l13 22a3.5 3.5 0 0 1-3 5H6a3.5 3.5 0 0 1-3-5Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
-                <circle cx="19" cy="11" r="2.8"/><circle cx="15.4" cy="17.3" r="2.8"/>
-                <circle cx="22.6" cy="17.3" r="2.8"/><circle cx="11.8" cy="23.6" r="2.8"/>
-                <circle cx="19" cy="23.6" r="2.8"/><circle cx="26.2" cy="23.6" r="2.8"/>
-            </svg>
-            Pool Table Tracker
-        </a>
+<nav class="tracker-nav" aria-label="Cushion production navigation">
+    <div class="tracker-width">
+        {{ brand() }}
         <div class="head-actions">
             <a href="{{ url_for('home') }}">{{ icon('home') }}Home</a>
             <a href="{{ history_url }}">{{ icon('history') }}History</a>
@@ -50,7 +25,7 @@
     </div>
 </nav>
 
-<main class="cushion-admin admin-width">
+<main class="cushion-admin tracker-width">
     <header class="page-head">
         <h1>Cushion Production <span>Admin</span></h1>
         <form method="GET" action="{{ url_for('cushion_production_admin') }}">
