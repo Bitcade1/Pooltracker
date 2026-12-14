@@ -2,566 +2,70 @@
 
 {% block title %}Cushion Production Admin{% endblock %}
 
+{% macro icon(name) -%}
+    {% set paths = {
+        'home': 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+        'history': 'M3 5v5h5M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2',
+        'arrow': 'M4 12h16m-6-6 6 6-6 6',
+        'overview': 'M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z',
+        'counts': 'M4 20V10h3v10zM11 20V4h3v16zM18 20v-7h3v7z',
+        'batches': 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+        'sets': 'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6',
+        'maintenance': 'M21 7a6 6 0 0 1-7.7 7.5L6.5 21a2.5 2.5 0 0 1-3.5-3.5l6.6-6.8A6 6 0 0 1 17 3l-4 4 4 4z',
+        'stock': 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+        'air': 'M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3',
+        'bonus': 'M20 10a8 8 0 1 1-5-6M10 6v5l3 2M19 3v6m-3-3h6',
+        'timing': 'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0M9 2h6m-3 0v4m6 2 2-2m-8 8 3-4',
+        'log': 'M4 5h.5M9 5h12M4 12h.5M9 12h12M4 19h.5M9 19h12'
+    } %}
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}
+
+{% macro admin_heading(symbol, title, description, detail) -%}
+    <span class="panel-icon">{{ icon(symbol) }}</span>
+    <span class="panel-title">{{ title }}</span>
+    <span class="panel-description">{{ description }}</span>
+    <span class="panel-detail">{{ detail }}</span>
+{%- endmacro %}
+
 {% block content %}
-<style>
-    body {
-        display: block;
-        align-items: stretch;
-        justify-content: flex-start;
-        background: #f4f4f9;
-    }
-
-    .site-header,
-    .site-footer {
-        display: none;
-    }
-
-    .container {
-        width: 100%;
-        max-width: none;
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        box-shadow: none;
-        border-radius: 0;
-        text-align: left;
-    }
-
-    .cushion-admin {
-        width: min(1500px, calc(100% - 28px));
-        margin: 0 auto;
-        padding: 14px 0 28px;
-        color: #1f2d3d;
-    }
-
-    .page-head,
-    .stat-card,
-    .admin-panel,
-    .stage-panel {
-        background: #ffffff;
-        border: 1px solid #dfe3eb;
-        border-radius: 12px;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-    }
-
-    .page-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        flex-wrap: wrap;
-        padding: 16px 18px;
-        margin-bottom: 14px;
-    }
-
-    .page-head h1 {
-        margin: 0;
-        font-size: clamp(2rem, 4vw, 3rem);
-        line-height: 1;
-    }
-
-    .page-kicker,
-    .panel-kicker {
-        margin: 0 0 6px;
-        color: #64748b;
-        font-size: 0.85rem;
-        font-weight: 900;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-    }
-
-    .head-actions,
-    .reconcile-row {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        align-items: center;
-    }
-
-    .batch-select {
-        min-height: 42px;
-        border: 1px solid #cbd5e1;
-        border-radius: 9px;
-        padding: 0 10px;
-        font-size: 0.95rem;
-        font-weight: 800;
-        background: #ffffff;
-        color: #0f172a;
-    }
-
-    .batch-name-input {
-        min-width: 180px;
-        min-height: 38px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 0 9px;
-        font-size: 0.95rem;
-        font-weight: 700;
-    }
-
-    .batch-date-input {
-        min-height: 38px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 0 9px;
-        font-size: 0.95rem;
-        font-weight: 700;
-    }
-
-    .danger-btn {
-        background: #b91c1c;
-    }
-
-    .link-btn,
-    .small-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: none;
-        border-radius: 9px;
-        background: #0f172a;
-        color: #ffffff;
-        text-decoration: none;
-        font-weight: 900;
-        cursor: pointer;
-        white-space: nowrap;
-    }
-
-    .link-btn {
-        min-height: 46px;
-        padding: 0 16px;
-    }
-
-    .small-btn {
-        min-height: 38px;
-        padding: 0 12px;
-        font-size: 0.95rem;
-    }
-
-    .link-btn:hover,
-    .small-btn:hover {
-        filter: brightness(0.92);
-    }
-
-    .stats-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-        gap: 12px;
-    }
-
-    .stat-card {
-        padding: 15px;
-        min-height: 106px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        text-align: center;
-    }
-
-    .stat-label {
-        color: #64748b;
-        font-size: 0.84rem;
-        font-weight: 900;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-
-    .stat-value {
-        margin-top: 8px;
-        color: #0f172a;
-        font-size: clamp(2rem, 4vw, 3rem);
-        font-weight: 900;
-        line-height: 1;
-    }
-
-    .admin-panel {
-        overflow: hidden;
-        margin-bottom: 14px;
-    }
-
-    .bonus-time-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-        padding: 16px 18px;
-    }
-
-    .bonus-time-form {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 8px;
-        align-items: end;
-    }
-
-    .bonus-time-form label {
-        display: grid;
-        gap: 6px;
-        color: #334155;
-        font-weight: 800;
-    }
-
-    .bonus-time-form input {
-        min-width: 0;
-        min-height: 42px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 0 10px;
-        font-size: 1rem;
-    }
-
-    .bonus-time-summary {
-        padding: 0 18px 16px;
-        color: #475569;
-        font-weight: 800;
-    }
-
-    .admin-panel summary {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 15px 16px;
-        list-style: none;
-        cursor: pointer;
-    }
-
-    .admin-panel summary::-webkit-details-marker {
-        display: none;
-    }
-
-    .admin-panel summary::after {
-        content: "+";
-        color: #1d4ed8;
-        font-size: 1.35rem;
-        font-weight: 900;
-    }
-
-    .admin-panel[open] > summary::after,
-    .admin-panel details[open] > summary::after {
-        content: "-";
-    }
-
-    .admin-panel > summary > :first-child {
-        margin-right: auto;
-    }
-
-    .maintenance summary {
-        justify-content: space-between;
-        font-size: 1.35rem;
-        font-weight: 900;
-    }
-
-    .panel-title {
-        margin: 0;
-        font-size: 1.35rem;
-        font-weight: 900;
-        line-height: 1.1;
-    }
-
-    .panel-body {
-        padding: 0 16px 16px;
-    }
-
-    .count-pill {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 48px;
-        min-height: 34px;
-        padding: 0 12px;
-        border-radius: 999px;
-        background: #eef2f7;
-        color: #0f172a;
-        font-size: 1rem;
-        font-weight: 900;
-    }
-
-    .reconcile-row {
-        margin-bottom: 14px;
-    }
-
-    .stage-list {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    .stage-panel {
-        overflow: hidden;
-        box-shadow: none;
-    }
-
-    .stage-panel summary {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        padding: 13px 14px;
-    }
-
-    .stage-title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 0;
-        font-size: 1.05rem;
-        font-weight: 900;
-    }
-
-    .stage-number {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 30px;
-        height: 30px;
-        border-radius: 999px;
-        background: #1d4ed8;
-        color: #ffffff;
-        flex: 0 0 auto;
-        font-size: 0.9rem;
-    }
-
-    .stage-name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .stage-body {
-        padding: 0 14px 14px;
-    }
-
-    .table-wrap {
-        width: 100%;
-        overflow-x: auto;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-    }
-
-    .data-table {
-        width: 100%;
-        min-width: 760px;
-        border-collapse: separate;
-        border-spacing: 0;
-        font-size: 0.94rem;
-    }
-
-    .data-table th,
-    .data-table td {
-        border-bottom: 1px solid #e5e7eb;
-        padding: 10px 12px;
-        text-align: left;
-        vertical-align: middle;
-    }
-
-    .data-table th {
-        background: #f8fafc;
-        color: #334155;
-        font-size: 0.78rem;
-        font-weight: 900;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .data-table tbody tr:nth-child(even) {
-        background: #fbfdff;
-    }
-
-    .data-table tbody tr:last-child td {
-        border-bottom: none;
-    }
-
-    .data-table .number-cell {
-        width: 120px;
-        font-size: 1.2rem;
-        font-weight: 900;
-        color: #0f172a;
-    }
-
-    .variant-cell strong {
-        display: block;
-        color: #0f172a;
-        font-weight: 900;
-    }
-
-    .variant-cell span {
-        display: block;
-        margin-top: 3px;
-        color: #64748b;
-        font-size: 0.85rem;
-        font-weight: 800;
-    }
-
-    .timing-cell {
-        color: #334155;
-        font-weight: 800;
-        white-space: nowrap;
-    }
-
-    .correction-form {
-        display: grid;
-        grid-template-columns: minmax(92px, 130px);
-        gap: 8px;
-        align-items: center;
-        margin: 0;
-    }
-
-    .correction-form input[type="number"] {
-        width: 100%;
-        min-height: 38px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 0 9px;
-        font-size: 1rem;
-        font-weight: 800;
-    }
-
-    .stock-input,
-    .adjustment-input {
-        width: 130px;
-        min-height: 38px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        padding: 0 9px;
-        font-size: 1rem;
-        font-weight: 800;
-    }
-
-    .adjustment-input {
-        width: 150px;
-    }
-
-    .help-text {
-        margin: 0 0 12px;
-        color: #64748b;
-        font-weight: 800;
-    }
-
-    .bulk-save-row {
-        display: flex;
-        justify-content: flex-end;
-        gap: 10px;
-        margin: 12px 0;
-    }
-
-    .save-btn {
-        background: #1d4ed8;
-        min-height: 44px;
-        padding: 0 18px;
-    }
-
-    .compact-table {
-        min-width: 620px;
-    }
-
-    .consumables-table {
-        min-width: 700px;
-    }
-
-    .log-table {
-        min-width: 1040px;
-    }
-
-    .empty-state {
-        margin: 0;
-        padding: 16px;
-        border: 1px dashed #cbd5e1;
-        border-radius: 10px;
-        background: #f8fafc;
-        color: #475569;
-        font-weight: 800;
-    }
-
-    .status-pill {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 84px;
-        min-height: 30px;
-        border-radius: 999px;
-        padding: 0 10px;
-        font-size: 0.85rem;
-        font-weight: 900;
-        white-space: nowrap;
-    }
-
-    .status-pill.done {
-        background: #dcfce7;
-        color: #14532d;
-    }
-
-    .status-pill.missing {
-        background: #fee2e2;
-        color: #7f1d1d;
-    }
-
-    .flash-messages {
-        margin: 0 0 14px;
-    }
-
-    @media (max-width: 760px) {
-        .cushion-admin {
-            width: calc(100% - 20px);
-            padding-top: 10px;
-        }
-
-        .page-head {
-            align-items: stretch;
-        }
-
-        .head-actions,
-        .head-actions .link-btn {
-            width: 100%;
-        }
-
-        .stats-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .stat-card {
-            min-height: 92px;
-            padding: 12px;
-        }
-
-        .bonus-time-grid {
-            grid-template-columns: minmax(0, 1fr);
-        }
-
-        .admin-panel summary {
-            gap: 8px;
-            padding: 12px 10px;
-        }
-
-        .panel-title {
-            font-size: 1.1rem;
-        }
-
-        .stage-name {
-            white-space: normal;
-        }
-    }
-</style>
-
-<div class="cushion-admin">
-    <header class="page-head">
-        <div>
-            <p class="page-kicker">Admin View</p>
-            <h1>Cushion Production</h1>
-        </div>
+<link rel="stylesheet" href="{{ url_for('static', filename='cushion-admin.css') }}">
+<nav class="admin-nav" aria-label="Cushion production navigation">
+    <div class="admin-width">
+        <a class="brand" href="{{ url_for('home') }}">
+            <svg width="38" height="34" viewBox="0 0 38 34" fill="currentColor" aria-hidden="true">
+                <path d="M16 4a3.5 3.5 0 0 1 6 0l13 22a3.5 3.5 0 0 1-3 5H6a3.5 3.5 0 0 1-3-5Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                <circle cx="19" cy="11" r="2.8"/><circle cx="15.4" cy="17.3" r="2.8"/>
+                <circle cx="22.6" cy="17.3" r="2.8"/><circle cx="11.8" cy="23.6" r="2.8"/>
+                <circle cx="19" cy="23.6" r="2.8"/><circle cx="26.2" cy="23.6" r="2.8"/>
+            </svg>
+            Pool Table Tracker
+        </a>
         <div class="head-actions">
-            <a class="link-btn" href="{{ history_url }}">History</a>
-            <a class="link-btn" href="{{ counting_url }}">Counting Page</a>
-            <form method="GET" action="{{ url_for('cushion_production_admin') }}">
-                <select class="batch-select" name="batch" onchange="this.form.submit()">
-                    <option value="current" {{ 'selected' if selected_batch == 'current' else '' }}>Current Batch</option>
-                    <option value="all" {{ 'selected' if selected_batch == 'all' else '' }}>All Batches</option>
-                    {% for batch in recent_batches %}
-                        {% set option_value = batch.batch_number|string %}
-                        <option value="{{ option_value }}" {{ 'selected' if selected_batch == option_value else '' }}>
-                            {{ cushion_batch_display_name(batch) }} - {{ batch.batch_date.strftime('%d/%m/%Y') }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </form>
-            <a class="link-btn" href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('home') }}">{{ icon('home') }}Home</a>
+            <a href="{{ history_url }}">{{ icon('history') }}History</a>
+            <a class="counting-link" href="{{ counting_url }}">Counting Page {{ icon('arrow') }}</a>
         </div>
+    </div>
+</nav>
+
+<main class="cushion-admin admin-width">
+    <header class="page-head">
+        <h1>Cushion Production <span>Admin</span></h1>
+        <form method="GET" action="{{ url_for('cushion_production_admin') }}">
+            <label for="batch-filter">{{ icon('batches') }}Batch</label>
+            <select class="batch-select" name="batch" id="batch-filter" onchange="this.form.submit()">
+                <option value="current" {{ 'selected' if selected_batch == 'current' else '' }}>Current Batch</option>
+                <option value="all" {{ 'selected' if selected_batch == 'all' else '' }}>All Batches</option>
+                {% for batch in recent_batches %}
+                    {% set option_value = batch.batch_number|string %}
+                    <option value="{{ option_value }}" {{ 'selected' if selected_batch == option_value else '' }}>
+                        {{ cushion_batch_display_name(batch) }} - {{ batch.batch_date.strftime('%d/%m/%Y') }}
+                    </option>
+                {% endfor %}
+            </select>
+        </form>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -574,481 +78,460 @@
         {% endif %}
     {% endwith %}
 
-    <details class="admin-panel">
-        <summary>
-            <h2 class="panel-title">Production Overview</h2>
-        </summary>
-        <div class="stats-grid panel-body">
-            <div class="stat-card">
-                <div class="stat-label">Work In Progress</div>
-                <div class="stat-value">{{ total_wip }}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">6ft Cushion Stock</div>
-                <div class="stat-value">{{ stock_summary['6ft'] }}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">7ft Cushion Stock</div>
-                <div class="stat-value">{{ stock_summary['7ft'] }}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">6ft Est. Set Time</div>
-                <div class="stat-value">{{ estimated_set_times['6ft'] }}</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">7ft Est. Set Time</div>
-                <div class="stat-value">{{ estimated_set_times['7ft'] }}</div>
-            </div>
-        </div>
-    </details>
-
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">{{ bonus_month_label }}</p>
-                <h2 class="panel-title">Katie Bonus Time</h2>
-            </div>
-        </summary>
-        <div class="bonus-time-grid">
-            <form class="bonus-time-form" method="post" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}">
-                <input type="hidden" name="action" value="add_extra_job_minutes">
-                <label>
-                    Add minutes completed
-                    <input type="number" name="extra_minutes" min="1" step="1" required inputmode="numeric">
-                </label>
-                <button class="small-btn" type="submit">Add Minutes</button>
-            </form>
-            <form class="bonus-time-form" method="post" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}">
-                <input type="hidden" name="action" value="set_extra_time_goal">
-                <label>
-                    Monthly target (hours)
-                    <input type="number" name="target_hours" min="0" step="0.25" value="{{ extra_time_progress.target_hours }}" required inputmode="decimal">
-                </label>
-                <button class="small-btn" type="submit">Set Target</button>
-            </form>
-        </div>
-        <div class="bonus-time-summary">
-            {{ extra_time_progress.completed_hours|format_number }} of {{ extra_time_progress.target_hours|format_number }} hours completed
-            {% if extra_time_progress.target_minutes %}| {{ extra_time_progress.remaining_minutes }} minutes remaining{% endif %}
-        </div>
-    </details>
-
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">Batch Control</p>
-                <h2 class="panel-title">Batch Manager</h2>
-            </div>
-            <span class="count-pill">{{ batch_admin_rows|length }}</span>
-        </summary>
-        <div class="panel-body">
-            {% if batch_admin_rows %}
-                <div class="table-wrap">
-                    <table class="data-table compact-table">
-                        <thead>
-                            <tr>
-                                <th>Batch</th>
-                                <th>Name</th>
-                                <th>Start Date</th>
-                                <th>Started By</th>
-                                <th>Status</th>
-                                <th>Save</th>
-                                <th>Delete</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for batch in batch_admin_rows %}
-                                <tr>
-                                    <td class="number-cell">#{{ batch.batch_number }}</td>
-                                    <td>
-                                        <form method="POST" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0;">
-                                            <input type="hidden" name="action" value="update_batch">
-                                            <input type="hidden" name="batch_number" value="{{ batch.batch_number }}">
-                                            <input class="batch-name-input" type="text" name="batch_name" value="{{ batch.batch_name or ('Batch #' ~ batch.batch_number) }}" maxlength="120">
-                                    </td>
-                                    <td>
-                                            <input class="batch-date-input" type="date" name="batch_date" value="{{ batch.batch_date.strftime('%Y-%m-%d') }}">
-                                    </td>
-                                    <td>{{ batch.started_by }}</td>
-                                    <td>
-                                        {% if batch.active %}
-                                            <span class="status-pill done">Current</span>
-                                        {% else %}
-                                            <span class="status-pill missing">Closed</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                            <button class="small-btn" type="submit">Save</button>
-                                        </form>
-                                    </td>
-                                    <td>
-                                        <form method="POST" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}" style="margin:0;" onsubmit="return confirm('Delete batch #{{ batch.batch_number }}? Linked logs will be unassigned from a batch.');">
-                                            <input type="hidden" name="action" value="delete_batch">
-                                            <input type="hidden" name="batch_number" value="{{ batch.batch_number }}">
-                                            <button class="small-btn danger-btn" type="submit">Delete</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+    <section class="panel-group" aria-label="Production">
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('overview', 'Production Overview', 'Stock levels and estimated time per set',
+                                 total_wip ~ ' in progress') }}
+            </summary>
+            <div class="stats-grid panel-body">
+                <div class="stat-card">
+                    <div class="stat-label">Work In Progress</div>
+                    <div class="stat-value">{{ total_wip }}</div>
                 </div>
-            {% else %}
-                <p class="empty-state">No batches have been created yet.</p>
-            {% endif %}
-        </div>
-    </details>
-
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">Daily Checks</p>
-                <h2 class="panel-title">Air Compressor</h2>
+                <div class="stat-card">
+                    <div class="stat-label">6ft Cushion Stock</div>
+                    <div class="stat-value">{{ stock_summary['6ft'] }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">7ft Cushion Stock</div>
+                    <div class="stat-value">{{ stock_summary['7ft'] }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">6ft Est. Set Time</div>
+                    <div class="stat-value">{{ estimated_set_times['6ft'] }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">7ft Est. Set Time</div>
+                    <div class="stat-value">{{ estimated_set_times['7ft'] }}</div>
+                </div>
             </div>
-            <span class="count-pill">{{ compressor_checks|length }}</span>
-        </summary>
-        <div class="panel-body">
-            {% if compressor_checks %}
-                <div class="table-wrap">
-                    <table class="data-table compact-table">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Worker</th>
-                                <th>On Check</th>
-                                <th>Off Check</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for check in compressor_checks %}
-                                <tr>
-                                    <td class="timing-cell">{{ check.check_date.strftime('%d/%m/%Y') }}</td>
-                                    <td>{{ check.worker }}</td>
-                                    <td>
-                                        {% if check.on_confirmed_at %}
-                                            <span class="status-pill done">{{ check.on_confirmed_at.strftime('%H:%M') }}</span>
-                                        {% else %}
-                                            <span class="status-pill missing">Missing</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        {% if check.off_confirmed_at %}
-                                            <span class="status-pill done">{{ check.off_confirmed_at.strftime('%H:%M') }}</span>
-                                        {% else %}
-                                            <span class="status-pill missing">Missing</span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <p class="empty-state">No air compressor checks have been logged yet.</p>
-            {% endif %}
-        </div>
-    </details>
+        </details>
 
-    {% include '_cushion_maintenance.html' %}
-
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">Stock Control</p>
-                <h2 class="panel-title">Consumables</h2>
-            </div>
-            <span class="count-pill">{{ consumables|length }}</span>
-        </summary>
-        <div class="panel-body">
-            <p class="help-text">Edit Set Stock for exact stock, or use Add / Remove for a one-off adjustment. Use negative numbers to remove stock.</p>
-            <form method="POST" action="{{ url_for('cushion_production_admin') }}">
-                <input type="hidden" name="action" value="bulk_update_consumables">
-                <div class="bulk-save-row">
-                    <button class="small-btn save-btn" type="submit">Save Consumables</button>
-                </div>
-                <div class="table-wrap">
-                    <table class="data-table consumables-table">
-                        <thead>
-                            <tr>
-                                <th>Consumable</th>
-                                <th>Current Stock</th>
-                                <th>Set Stock</th>
-                                <th>Add / Remove</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in consumables %}
-                                <tr>
-                                    <td class="variant-cell">
-                                        <strong>{{ item.label }}</strong>
-                                        {% if item.name != item.label %}
-                                            <span>{{ item.name }}</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="number-cell">{{ item.count }}</td>
-                                    <td>
-                                        <input type="hidden" name="part_name" value="{{ item.name }}">
-                                        <input class="stock-input" type="number" name="stock_count" min="0" step="1" value="{{ item.count }}">
-                                    </td>
-                                    <td>
-                                        <input class="adjustment-input" type="number" name="stock_adjustment" step="1" placeholder="e.g. 25 or -5">
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="bulk-save-row">
-                    <button class="small-btn save-btn" type="submit">Save Consumables</button>
-                </div>
-            </form>
-        </div>
-    </details>
-
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">Live Counts</p>
-                <h2 class="panel-title">Counts By Stage</h2>
-            </div>
-            <span class="count-pill">{{ total_wip }}</span>
-        </summary>
-        <div class="panel-body">
-            <div class="reconcile-row">
-                {% for size, stock_count in stock_summary.items() %}
-                    <form method="POST" action="{{ url_for('cushion_production_admin') }}">
-                        <input type="hidden" name="action" value="reconcile_bundles">
-                        <input type="hidden" name="size_label" value="{{ size }}">
-                        <button class="small-btn" type="submit">Reconcile {{ size }} Bundles</button>
-                    </form>
-                {% endfor %}
-                <a class="small-btn" href="{{ url_for('table_stock') }}">Edit Finished Stock</a>
-            </div>
-
-            <form method="POST" action="{{ url_for('cushion_production_admin') }}">
-                <input type="hidden" name="action" value="bulk_set_counts">
-                <div class="bulk-save-row">
-                    <button class="small-btn save-btn" type="submit">Save All Count Changes</button>
-                </div>
-                <div class="stage-list">
-                    {% for stage in stages %}
-                        <details class="stage-panel">
-                            <summary>
-                                <span class="stage-title">
-                                    <span class="stage-number">{{ loop.index }}</span>
-                                    <span class="stage-name">{{ stage.label }}</span>
-                                </span>
-                                <span class="count-pill">{{ stage.total }}</span>
-                            </summary>
-                            <div class="stage-body">
-                                <div class="table-wrap">
-                                    <table class="data-table">
-                                        <thead>
-                                            <tr>
-                                                <th>Variant</th>
-                                                <th>Current</th>
-                                                <th>Average</th>
-                                                <th>Last</th>
-                                                <th>New Count</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for group in stage.groups %}
-                                                {% for variant in group.variants %}
-                                                    <tr>
-                                                        <td class="variant-cell">
-                                                            <strong>{{ variant.label }}</strong>
-                                                            {% if group.label and group.label != 'All' and group.label != variant.label %}
-                                                                <span>{{ group.label }}</span>
-                                                            {% endif %}
-                                                        </td>
-                                                        <td class="number-cell">{{ variant.count }}</td>
-                                                        <td class="timing-cell">{{ variant.timing.average_display }}</td>
-                                                        <td class="timing-cell">{{ variant.timing.last_display }}</td>
-                                                        <td>
-                                                            <div class="correction-form">
-                                                                <input type="hidden" name="stage_key" value="{{ stage.key }}">
-                                                                <input type="hidden" name="size_label" value="{{ variant.size_label }}">
-                                                                <input type="hidden" name="shape_no" value="{{ variant.shape_no }}">
-                                                                <input type="hidden" name="end_type" value="{{ variant.end_type }}">
-                                                                <input type="number" name="new_count" min="0" step="1" value="{{ variant.count }}">
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                {% endfor %}
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </details>
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('counts', 'Counts By Stage', 'Review and correct work in progress',
+                                 stages|length ~ ' stages') }}
+            </summary>
+            <div class="panel-body">
+                <div class="reconcile-row">
+                    {% for size, stock_count in stock_summary.items() %}
+                        <form method="POST" action="{{ url_for('cushion_production_admin') }}">
+                            <input type="hidden" name="action" value="reconcile_bundles">
+                            <input type="hidden" name="size_label" value="{{ size }}">
+                            <button class="small-btn" type="submit">Reconcile {{ size }} Bundles</button>
+                        </form>
                     {% endfor %}
+                    <a class="small-btn" href="{{ url_for('table_stock') }}">Edit Finished Stock</a>
+                    <button class="small-btn save-btn" type="submit" form="stage-counts">Save All Count Changes</button>
                 </div>
-                <div class="bulk-save-row">
-                    <button class="small-btn save-btn" type="submit">Save All Count Changes</button>
-                </div>
-            </form>
-        </div>
-    </details>
 
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">Performance</p>
-                <h2 class="panel-title">Timing Summary</h2>
-            </div>
-            <span class="count-pill">
-                {% if timing_batch_number %}
-                    Batch #{{ timing_batch_number }}
-                {% elif selected_batch == 'all' %}
-                    All
-                {% else %}
-                    Avg
-                {% endif %}
-            </span>
-        </summary>
-        <div class="panel-body">
-            <div class="table-wrap">
-                <table class="data-table compact-table">
-                    <thead>
-                        <tr>
-                            <th>Stage</th>
-                            <th>Samples</th>
-                            <th>Average Per Cushion</th>
-                            <th>Fastest</th>
-                            <th>Slowest</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+                <form id="stage-counts" method="POST" action="{{ url_for('cushion_production_admin') }}">
+                    <input type="hidden" name="action" value="bulk_set_counts">
+                    <div class="stage-list">
                         {% for stage in stages %}
-                            {% set timing = timing_summary[stage.key] %}
-                            <tr>
-                                <td class="variant-cell"><strong>{{ stage.label }}</strong></td>
-                                <td class="number-cell">{{ timing.sample_count }}</td>
-                                <td class="timing-cell">{{ timing.average_display }}</td>
-                                <td class="timing-cell">{{ timing.fastest_display }}</td>
-                                <td class="timing-cell">{{ timing.slowest_display }}</td>
-                            </tr>
+                            <details class="stage-panel">
+                                <summary>
+                                    <span class="stage-title">
+                                        <span class="stage-number">{{ loop.index }}</span>
+                                        <span class="stage-name">{{ stage.label }}</span>
+                                    </span>
+                                    <span class="count-pill">{{ stage.total }}</span>
+                                </summary>
+                                <div class="stage-body">
+                                    <div class="table-wrap">
+                                        <table class="data-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Variant</th>
+                                                    <th>Current</th>
+                                                    <th>Average</th>
+                                                    <th>Last</th>
+                                                    <th>New Count</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for group in stage.groups %}
+                                                    {% for variant in group.variants %}
+                                                        <tr>
+                                                            <td class="variant-cell">
+                                                                <strong>{{ variant.label }}</strong>
+                                                                {% if group.label and group.label != 'All' and group.label != variant.label %}
+                                                                    <span>{{ group.label }}</span>
+                                                                {% endif %}
+                                                            </td>
+                                                            <td class="number-cell">{{ variant.count }}</td>
+                                                            <td class="timing-cell">{{ variant.timing.average_display }}</td>
+                                                            <td class="timing-cell">{{ variant.timing.last_display }}</td>
+                                                            <td>
+                                                                <div class="correction-form">
+                                                                    <input type="hidden" name="stage_key" value="{{ stage.key }}">
+                                                                    <input type="hidden" name="size_label" value="{{ variant.size_label }}">
+                                                                    <input type="hidden" name="shape_no" value="{{ variant.shape_no }}">
+                                                                    <input type="hidden" name="end_type" value="{{ variant.end_type }}">
+                                                                    <input type="number" name="new_count" min="0" step="1" value="{{ variant.count }}">
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    {% endfor %}
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </details>
                         {% endfor %}
-                    </tbody>
-                </table>
+                    </div>
+                    <div class="bulk-save-row">
+                        <button class="small-btn save-btn" type="submit">Save All Count Changes</button>
+                    </div>
+                </form>
             </div>
-        </div>
-    </details>
+        </details>
 
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">Stock Updates</p>
-                <h2 class="panel-title">Completed Cushion Sets</h2>
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('batches', 'Batch Manager', 'Manage batch names and start dates',
+                                 batch_admin_rows|length ~ (' batch' if batch_admin_rows|length == 1 else ' batches')) }}
+            </summary>
+            <div class="panel-body">
+                {% if batch_admin_rows %}
+                    <div class="table-wrap">
+                        <table class="data-table compact-table">
+                            <thead>
+                                <tr>
+                                    <th>Batch</th>
+                                    <th>Name</th>
+                                    <th>Start Date</th>
+                                    <th>Started By</th>
+                                    <th>Status</th>
+                                    <th>Save</th>
+                                    <th>Delete</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for batch in batch_admin_rows %}
+                                    <tr>
+                                        <td class="number-cell">#{{ batch.batch_number }}</td>
+                                        <td>
+                                            <form id="batch-{{ batch.batch_number }}" method="POST" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}">
+                                                <input type="hidden" name="action" value="update_batch">
+                                                <input type="hidden" name="batch_number" value="{{ batch.batch_number }}">
+                                                <input class="batch-name-input" type="text" name="batch_name" aria-label="Batch {{ batch.batch_number }} name" value="{{ batch.batch_name or ('Batch #' ~ batch.batch_number) }}" maxlength="120">
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <input class="batch-date-input" type="date" name="batch_date" form="batch-{{ batch.batch_number }}" aria-label="Batch {{ batch.batch_number }} start date" value="{{ batch.batch_date.strftime('%Y-%m-%d') }}">
+                                        </td>
+                                        <td>{{ batch.started_by }}</td>
+                                        <td>
+                                            {% if batch.active %}
+                                                <span class="status-pill done">Current</span>
+                                            {% else %}
+                                                <span class="status-pill missing">Closed</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <button class="small-btn" type="submit" form="batch-{{ batch.batch_number }}">Save</button>
+                                        </td>
+                                        <td>
+                                            <form method="POST" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}" style="margin:0;" onsubmit="return confirm('Delete batch #{{ batch.batch_number }}? Linked logs will be unassigned from a batch.');">
+                                                <input type="hidden" name="action" value="delete_batch">
+                                                <input type="hidden" name="batch_number" value="{{ batch.batch_number }}">
+                                                <button class="small-btn danger-btn" type="submit">Delete</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No batches have been created yet.</p>
+                {% endif %}
             </div>
-            <span class="count-pill">{{ completed_sets|length }}</span>
-        </summary>
-        <div class="panel-body">
-            {% if completed_sets %}
+        </details>
+
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('sets', 'Completed Cushion Sets', 'Recent sets added to finished stock',
+                                 completed_sets|length ~ (' set' if completed_sets|length == 1 else ' sets')) }}
+            </summary>
+            <div class="panel-body">
+                {% if completed_sets %}
+                    <div class="table-wrap">
+                        <table class="data-table compact-table">
+                            <thead>
+                                <tr>
+                                    <th>Completed</th>
+                                    <th>Size</th>
+                                    <th>Worker</th>
+                                    <th>Stock After</th>
+                                    <th>Estimated Set Time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for completed in completed_sets %}
+                                    <tr>
+                                        <td class="timing-cell">{{ completed.completed_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td class="number-cell">{{ completed.size_label }}</td>
+                                        <td>{{ completed.worker }}</td>
+                                        <td class="number-cell">{{ completed.stock_count_after }}</td>
+                                        <td class="timing-cell">
+                                            {% if completed.estimated_seconds %}
+                                                {{ completed.estimated_seconds|duration }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No completed cushion sets have been logged yet.</p>
+                {% endif %}
+            </div>
+        </details>
+    </section>
+
+    <section class="panel-group workshop" aria-label="Workshop">
+        {% with maintenance_heading = admin_heading('maintenance', 'Maintenance Consumables',
+                                                   'Log replacements and track cushions since each change',
+                                                   maintenance_items|length ~ ' items') %}
+            {% include '_cushion_maintenance.html' %}
+        {% endwith %}
+
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('stock', 'Consumables', 'Check stock and adjust quantities',
+                                 consumables|length ~ ' items') }}
+            </summary>
+            <div class="panel-body">
+                <form method="POST" action="{{ url_for('cushion_production_admin') }}">
+                    <input type="hidden" name="action" value="bulk_update_consumables">
+                    <div class="bulk-save-row">
+                        <p class="help-text">Enter the exact quantity in Set Stock or adjust it in Add / Remove. Use a negative number to remove stock.</p>
+                        <button class="small-btn save-btn" type="submit">Save Consumables</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table consumables-table">
+                            <thead>
+                                <tr>
+                                    <th>Consumable</th>
+                                    <th>Current Stock</th>
+                                    <th>Set Stock</th>
+                                    <th>Add / Remove</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in consumables %}
+                                    <tr>
+                                        <td class="variant-cell">
+                                            <strong>{{ item.label }}</strong>
+                                            {% if item.name != item.label %}
+                                                <span>{{ item.name }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="number-cell">{{ item.count }}</td>
+                                        <td>
+                                            <input type="hidden" name="part_name" value="{{ item.name }}">
+                                            <input class="stock-input" type="number" name="stock_count" min="0" step="1" value="{{ item.count }}">
+                                        </td>
+                                        <td>
+                                            <input class="adjustment-input" type="number" name="stock_adjustment" step="1" placeholder="e.g. 25 or -5">
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bulk-save-row">
+                        <button class="small-btn save-btn" type="submit">Save Consumables</button>
+                    </div>
+                </form>
+            </div>
+        </details>
+
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('air', 'Air Compressor', 'Review daily start and shutdown checks',
+                                 compressor_checks|length ~ (' check' if compressor_checks|length == 1 else ' checks')) }}
+            </summary>
+            <div class="panel-body">
+                {% if compressor_checks %}
+                    <div class="table-wrap">
+                        <table class="data-table compact-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Worker</th>
+                                    <th>On Check</th>
+                                    <th>Off Check</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for check in compressor_checks %}
+                                    <tr>
+                                        <td class="timing-cell">{{ check.check_date.strftime('%d/%m/%Y') }}</td>
+                                        <td>{{ check.worker }}</td>
+                                        <td>
+                                            {% if check.on_confirmed_at %}
+                                                <span class="status-pill done">{{ check.on_confirmed_at.strftime('%H:%M') }}</span>
+                                            {% else %}
+                                                <span class="status-pill missing">Missing</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if check.off_confirmed_at %}
+                                                <span class="status-pill done">{{ check.off_confirmed_at.strftime('%H:%M') }}</span>
+                                            {% else %}
+                                                <span class="status-pill missing">Missing</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No air compressor checks have been logged yet.</p>
+                {% endif %}
+            </div>
+        </details>
+    </section>
+
+    <section class="panel-group time-history" aria-label="Time and history">
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('bonus', 'Katie Bonus Time', 'Log extra minutes and set a monthly target',
+                                 bonus_month_label) }}
+            </summary>
+            <div class="bonus-time-grid">
+                <form class="bonus-time-form" method="post" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}">
+                    <input type="hidden" name="action" value="add_extra_job_minutes">
+                    <label>
+                        Add minutes completed
+                        <input type="number" name="extra_minutes" min="1" step="1" required inputmode="numeric">
+                    </label>
+                    <button class="small-btn" type="submit">Add Minutes</button>
+                </form>
+                <form class="bonus-time-form" method="post" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}">
+                    <input type="hidden" name="action" value="set_extra_time_goal">
+                    <label>
+                        Monthly target (hours)
+                        <input type="number" name="target_hours" min="0" step="0.25" value="{{ extra_time_progress.target_hours }}" required inputmode="decimal">
+                    </label>
+                    <button class="small-btn" type="submit">Set Target</button>
+                </form>
+            </div>
+            <div class="bonus-time-summary">
+                {{ extra_time_progress.completed_hours|format_number }} of {{ extra_time_progress.target_hours|format_number }} hours completed
+                {% if extra_time_progress.target_minutes %}| {{ extra_time_progress.remaining_minutes }} minutes remaining{% endif %}
+            </div>
+        </details>
+
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('timing', 'Timing Summary', 'Compare average, fastest and slowest times',
+                                 'Batch #' ~ timing_batch_number if timing_batch_number else ('All batches' if selected_batch == 'all' else 'Average')) }}
+            </summary>
+            <div class="panel-body">
                 <div class="table-wrap">
                     <table class="data-table compact-table">
                         <thead>
                             <tr>
-                                <th>Completed</th>
-                                <th>Size</th>
-                                <th>Worker</th>
-                                <th>Stock After</th>
-                                <th>Estimated Set Time</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for completed in completed_sets %}
-                                <tr>
-                                    <td class="timing-cell">{{ completed.completed_at.strftime('%d/%m/%Y %H:%M') }}</td>
-                                    <td class="number-cell">{{ completed.size_label }}</td>
-                                    <td>{{ completed.worker }}</td>
-                                    <td class="number-cell">{{ completed.stock_count_after }}</td>
-                                    <td class="timing-cell">
-                                        {% if completed.estimated_seconds %}
-                                            {{ completed.estimated_seconds|duration }}
-                                        {% else %}
-                                            N/A
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <p class="empty-state">No completed cushion sets have been logged yet.</p>
-            {% endif %}
-        </div>
-    </details>
-
-    <details class="admin-panel">
-        <summary>
-            <div>
-                <p class="panel-kicker">History</p>
-                <h2 class="panel-title">Recent Action Log</h2>
-            </div>
-        </summary>
-        <div class="panel-body">
-            <a class="small-btn" href="{{ history_url }}">Full History</a>
-            {% if recent_logs %}
-                <div class="table-wrap">
-                    <table class="data-table log-table">
-                        <thead>
-                            <tr>
-                                <th>When</th>
-                                <th>Worker</th>
                                 <th>Stage</th>
-                                <th>Action</th>
-                                <th>Delta</th>
-                                <th>Count After</th>
-                                <th>Timing</th>
-                                <th>Batch</th>
-                                <th>Note</th>
+                                <th>Samples</th>
+                                <th>Average Per Cushion</th>
+                                <th>Fastest</th>
+                                <th>Slowest</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for entry in recent_logs %}
+                            {% for stage in stages %}
+                                {% set timing = timing_summary[stage.key] %}
                                 <tr>
-                                    <td class="timing-cell">{{ entry.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
-                                    <td>{{ entry.worker }}</td>
-                                    <td class="variant-cell">
-                                        <strong>{{ entry.stage_label }}</strong>
-                                        {% if entry.size_label or entry.shape_no or entry.end_type %}
-                                            <span>
-                                                {% if entry.size_label %}{{ entry.size_label }}{% endif %}
-                                                {% if entry.shape_no %}{% if entry.size_label %} - {% endif %}Shape {{ entry.shape_no }}{% endif %}
-                                                {% if entry.end_type %}{% if entry.size_label or entry.shape_no %} - {% endif %}{{ entry.end_type }}{% endif %}
-                                            </span>
-                                        {% endif %}
-                                    </td>
-                                    <td>{{ entry.action_type }}</td>
-                                    <td class="number-cell">{{ entry.delta }}</td>
-                                    <td class="number-cell">{{ entry.count_after }}</td>
-                                    <td class="timing-cell">
-                                        {% if entry.seconds_taken %}
-                                            {{ entry.seconds_taken|duration }}
-                                        {% else %}
-                                            N/A
-                                        {% endif %}
-                                    </td>
-                                    <td class="number-cell">
-                                        {% if entry.batch_number %}
-                                            #{{ entry.batch_number }}
-                                        {% else %}
-                                            -
-                                        {% endif %}
-                                    </td>
-                                    <td>{{ entry.note or '' }}</td>
+                                    <td class="variant-cell"><strong>{{ stage.label }}</strong></td>
+                                    <td class="number-cell">{{ timing.sample_count }}</td>
+                                    <td class="timing-cell">{{ timing.average_display }}</td>
+                                    <td class="timing-cell">{{ timing.fastest_display }}</td>
+                                    <td class="timing-cell">{{ timing.slowest_display }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-            {% else %}
-                <p class="empty-state">No cushion work logged yet.</p>
-            {% endif %}
-        </div>
-    </details>
-</div>
+            </div>
+        </details>
+
+        <details class="admin-panel">
+            <summary>
+                {{ admin_heading('log', 'Recent Action Log', 'Review production activity by worker and stage',
+                                 recent_logs|length ~ (' entry' if recent_logs|length == 1 else ' entries')) }}
+            </summary>
+            <div class="panel-body">
+                <a class="small-btn" href="{{ history_url }}">Full History</a>
+                {% if recent_logs %}
+                    <div class="table-wrap">
+                        <table class="data-table log-table">
+                            <thead>
+                                <tr>
+                                    <th>When</th>
+                                    <th>Worker</th>
+                                    <th>Stage</th>
+                                    <th>Action</th>
+                                    <th>Delta</th>
+                                    <th>Count After</th>
+                                    <th>Timing</th>
+                                    <th>Batch</th>
+                                    <th>Note</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for entry in recent_logs %}
+                                    <tr>
+                                        <td class="timing-cell">{{ entry.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>{{ entry.worker }}</td>
+                                        <td class="variant-cell">
+                                            <strong>{{ entry.stage_label }}</strong>
+                                            {% if entry.size_label or entry.shape_no or entry.end_type %}
+                                                <span>
+                                                    {% if entry.size_label %}{{ entry.size_label }}{% endif %}
+                                                    {% if entry.shape_no %}{% if entry.size_label %} - {% endif %}Shape {{ entry.shape_no }}{% endif %}
+                                                    {% if entry.end_type %}{% if entry.size_label or entry.shape_no %} - {% endif %}{{ entry.end_type }}{% endif %}
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ entry.action_type }}</td>
+                                        <td class="number-cell">{{ entry.delta }}</td>
+                                        <td class="number-cell">{{ entry.count_after }}</td>
+                                        <td class="timing-cell">
+                                            {% if entry.seconds_taken %}
+                                                {{ entry.seconds_taken|duration }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+                                        <td class="number-cell">
+                                            {% if entry.batch_number %}
+                                                #{{ entry.batch_number }}
+                                            {% else %}
+                                                -
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ entry.note or '' }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No cushion work logged yet.</p>
+                {% endif %}
+            </div>
+        </details>
+    </section>
+</main>
 {% endblock %}

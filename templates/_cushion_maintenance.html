@@ -115,7 +115,7 @@
 </style>
 
 <details class="admin-panel info-panel maintenance"{% if maintenance_open %} open{% endif %}>
-    <summary>Maintenance consumables</summary>
+    <summary>{{ maintenance_heading|default('Maintenance consumables') }}</summary>
     <div class="info-body panel-body">
         <form method="post" id="maintenance-form">
             <input type="hidden" name="action" value="maintenance_change">
