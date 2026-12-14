@@ -1,0 +1,68 @@
+{% macro production_icon(endpoint) -%}
+<svg class="part" viewBox="0 0 144 92" aria-hidden="true" stroke-linejoin="round">
+    {% if endpoint == 'bodies' %}
+        <path fill="#d6e6f4" d="m7 61 84-39 47 25-82 40z"/>
+        <path fill="#1c405e" d="m10 46 47 23 76-37v17L57 85 10 62z"/>
+        <path fill="#386380" d="m10 41 47 22v19L10 60z"/>
+        <path fill="#28506d" d="m57 63 76-36v18L57 82z"/>
+        <path fill="#7298b0" d="m10 41 76-36 47 22-76 36z"/>
+        <path fill="#173853" d="M20 41 86 10l37 17-66 31z"/>
+        <path fill="#2da89f" d="m32 47 54-25 24 11-53 25z"/>
+        <path fill="#427191" d="m86 10 37 17-13 6-24-11z"/>
+        <path stroke="#afdbec" stroke-width="3" d="m12 43 0 15m45 7v15m74-50v15"/>
+        <path fill="#102e4a" d="m83 56 21-10v6L83 62z"/>
+        <path stroke="#70d8ce" stroke-width="2" d="m86 57 15-7"/>
+    {% elif endpoint == 'top_rails' %}
+        <path fill="#d6e6f4" fill-rule="evenodd" d="M6 56 85 15l53 26-79 42zM28 56l57-29 31 14-57 30z"/>
+        <path fill="#153752" fill-rule="evenodd" d="M6 45 85 6l53 26v9L59 80 6 54zM26 45l59-29 33 16-59 30z"/>
+        <path fill="#427293" d="m6 45 53 26v9L6 54z"/>
+        <path fill="#25b8aa" fill-rule="evenodd" d="M6 45 85 6l53 26-79 39zM26 45l59-29 33 16-59 30z"/>
+        <path fill="#254c69" fill-rule="evenodd" d="M6 45 85 6l53 26-79 39zM20 45l65-32 39 19-65 32z"/>
+        <path stroke="#77a4bd" stroke-width="1.5" fill="none" d="M10 45 85 8l49 24-75 37z"/>
+        {% for x,y in [(16,45),(50,28),(85,11),(128,32),(94,49),(59,66)] %}
+            <ellipse cx="{{ x }}" cy="{{ y }}" rx="5.7" ry="3.4" fill="#10293d" stroke="#8fb6cd"/>
+        {% endfor %}
+    {% elif endpoint == 'pods' %}
+        <path fill="#d6e6f4" d="m23 67 59-28 41 19-60 30z"/>
+        <path fill="#1a3954" d="m25 60 57-27 36 17v10L61 87 25 70z"/>
+        <path fill="#5183a1" d="m25 60 57-27 36 17-57 27z"/>
+        <path fill="#38627e" d="m25 60 36 17v7L25 67z"/>
+        <path fill="#244e6c" d="M40 22 66 35l40-19 5 34-50 23-29-14z"/>
+        <path fill="#497893" d="m40 22 26 13-5 38-29-14z"/>
+        <path fill="#183b54" d="m33 27 46-22 34 16v6L67 49 33 33z"/>
+        <path fill="#6997b3" d="M33 27 79 5l34 16-46 22z"/>
+        <path fill="#2b526e" d="m43 27 36-17 24 11-36 17z"/>
+        <path fill="#49c7b7" d="m51 27 28-13 16 7-28 13z"/>
+        <path stroke="#6ed9cd" stroke-width="2" d="m71 53 30-14"/>
+    {% elif endpoint == 'counting_cushions' %}
+        {% for i in range(3) %}
+            <g transform="translate({{ i * 22 }} {{ i * 10 }})">
+                <path fill="#d6e6f4" d="m6 60 68-35 18 9-68 35z"/>
+                <path fill="#185271" d="M8 50 75 15l16 8v9L24 67 8 59z"/>
+                <path fill="#3c7891" d="m8 50 16 8v9L8 59z"/>
+                <path fill="#1a988f" d="m8 50 4-8L79 7l12 16-67 35z"/>
+                <path fill="#4fd0bd" d="m12 42 8 4L87 11l-8-4z"/>
+                <path fill="#80e5ce" d="m8 50 4-8 8 4 4 12z"/>
+                <path stroke="#90ddd6" d="m24 58 67-35"/>
+            </g>
+        {% endfor %}
+    {% elif endpoint == 'cnc_queue_manager' %}
+        <path fill="#d6e6f4" d="m9 61 69-32 58 27-68 34z"/>
+        <path fill="#193c58" d="m14 48 62-30 55 26v14L69 88 14 62z"/>
+        <path fill="#497b99" d="m14 48 55 26v13L14 61z"/>
+        <path fill="#83a9bf" d="m14 48 62-30 55 26-62 30z"/>
+        {% for i in range(6) %}
+            <path stroke="#406580" stroke-width="3" d="M{{ 23+i*9 }} {{ 49+i*4.25 }}l54-26"/>
+        {% endfor %}
+        <path fill="#56cbb7" d="m38 49 34-16 32 15-34 17z"/>
+        <path fill="#214866" d="M37 39V11l12-6 62 29v28l-12 6-8-4V41L46 20v15z"/>
+        <path fill="#719db6" d="m37 11 12-6 62 29-12 6z"/>
+        <path fill="#406c88" d="m37 11 62 29v28l-8-4V46L46 25v18l-9-4z"/>
+        <path stroke="#a0cbdc" stroke-width="2" d="m42 19 52 25"/>
+        <path fill="#173851" d="m60 22 11-5 15 7v18l-11 5-15-7z"/>
+        <path fill="#41c8b6" d="m60 22 15 7v18l-15-7z"/>
+        <path fill="#8ce9d8" d="m60 22 11-5 15 7-11 5z"/>
+        <path stroke="#143b5a" stroke-width="3" d="M68 44v9"/>
+    {% endif %}
+</svg>
+{%- endmacro %}
