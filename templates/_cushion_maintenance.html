@@ -114,13 +114,13 @@
     }
 </style>
 
-<details class="info-panel maintenance" {% if request.args.get('maintenance') == '1' %}open{% endif %}>
+<details class="admin-panel info-panel maintenance"{% if maintenance_open %} open{% endif %}>
     <summary>Maintenance consumables</summary>
-    <div class="info-body">
-        <form method="post" action="{{ url_for('counting_cushions') }}" id="maintenance-form">
+    <div class="info-body panel-body">
+        <form method="post" id="maintenance-form">
             <input type="hidden" name="action" value="maintenance_change">
             <input type="hidden" name="maintenance_token" value="{{ maintenance_token }}">
-            <p><strong>Select the items you changed.</strong> Counts use the Shape cushions stage, except
+            <p><strong>Select the items you changed.</strong> Counts include all batches and use the Shape cushions stage, except
                 for the spindle moulder and slot router, which use their own stages.
                 Each jig counts only its size and shape pair.</p>
             <div class="maintenance-tables">

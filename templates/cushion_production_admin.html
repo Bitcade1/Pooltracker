@@ -147,7 +147,6 @@
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
         gap: 12px;
-        margin-bottom: 14px;
     }
 
     .stat-card {
@@ -216,23 +215,39 @@
         font-weight: 800;
     }
 
-    .panel-header,
-    .admin-panel > summary {
+    .admin-panel summary {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: 12px;
         padding: 15px 16px;
         list-style: none;
-    }
-
-    .admin-panel > summary {
         cursor: pointer;
     }
 
-    .admin-panel > summary::-webkit-details-marker,
-    .stage-panel summary::-webkit-details-marker {
+    .admin-panel summary::-webkit-details-marker {
         display: none;
+    }
+
+    .admin-panel summary::after {
+        content: "+";
+        color: #1d4ed8;
+        font-size: 1.35rem;
+        font-weight: 900;
+    }
+
+    .admin-panel[open] > summary::after,
+    .admin-panel details[open] > summary::after {
+        content: "-";
+    }
+
+    .admin-panel > summary > :first-child {
+        margin-right: auto;
+    }
+
+    .maintenance summary {
+        justify-content: space-between;
+        font-size: 1.35rem;
+        font-weight: 900;
     }
 
     .panel-title {
@@ -277,12 +292,8 @@
 
     .stage-panel summary {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 12px;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         padding: 13px 14px;
-        cursor: pointer;
-        list-style: none;
     }
 
     .stage-title {
@@ -509,9 +520,17 @@
             padding: 12px;
         }
 
-        .panel-header,
-        .admin-panel > summary {
-            align-items: flex-start;
+        .bonus-time-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .admin-panel summary {
+            gap: 8px;
+            padding: 12px 10px;
+        }
+
+        .panel-title {
+            font-size: 1.1rem;
         }
 
         .stage-name {
@@ -555,36 +574,41 @@
         {% endif %}
     {% endwith %}
 
-    <section class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-label">Work In Progress</div>
-            <div class="stat-value">{{ total_wip }}</div>
+    <details class="admin-panel">
+        <summary>
+            <h2 class="panel-title">Production Overview</h2>
+        </summary>
+        <div class="stats-grid panel-body">
+            <div class="stat-card">
+                <div class="stat-label">Work In Progress</div>
+                <div class="stat-value">{{ total_wip }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">6ft Cushion Stock</div>
+                <div class="stat-value">{{ stock_summary['6ft'] }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">7ft Cushion Stock</div>
+                <div class="stat-value">{{ stock_summary['7ft'] }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">6ft Est. Set Time</div>
+                <div class="stat-value">{{ estimated_set_times['6ft'] }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">7ft Est. Set Time</div>
+                <div class="stat-value">{{ estimated_set_times['7ft'] }}</div>
+            </div>
         </div>
-        <div class="stat-card">
-            <div class="stat-label">6ft Cushion Stock</div>
-            <div class="stat-value">{{ stock_summary['6ft'] }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">7ft Cushion Stock</div>
-            <div class="stat-value">{{ stock_summary['7ft'] }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">6ft Est. Set Time</div>
-            <div class="stat-value">{{ estimated_set_times['6ft'] }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">7ft Est. Set Time</div>
-            <div class="stat-value">{{ estimated_set_times['7ft'] }}</div>
-        </div>
-    </section>
+    </details>
 
-    <section class="admin-panel">
-        <div class="panel-header">
+    <details class="admin-panel">
+        <summary>
             <div>
                 <p class="panel-kicker">{{ bonus_month_label }}</p>
                 <h2 class="panel-title">Katie Bonus Time</h2>
             </div>
-        </div>
+        </summary>
         <div class="bonus-time-grid">
             <form class="bonus-time-form" method="post" action="{{ url_for('cushion_production_admin', batch=selected_batch) }}">
                 <input type="hidden" name="action" value="add_extra_job_minutes">
@@ -607,16 +631,16 @@
             {{ extra_time_progress.completed_hours|format_number }} of {{ extra_time_progress.target_hours|format_number }} hours completed
             {% if extra_time_progress.target_minutes %}| {{ extra_time_progress.remaining_minutes }} minutes remaining{% endif %}
         </div>
-    </section>
+    </details>
 
-    <section class="admin-panel">
-        <div class="panel-header">
+    <details class="admin-panel">
+        <summary>
             <div>
                 <p class="panel-kicker">Batch Control</p>
                 <h2 class="panel-title">Batch Manager</h2>
             </div>
             <span class="count-pill">{{ batch_admin_rows|length }}</span>
-        </div>
+        </summary>
         <div class="panel-body">
             {% if batch_admin_rows %}
                 <div class="table-wrap">
@@ -673,16 +697,16 @@
                 <p class="empty-state">No batches have been created yet.</p>
             {% endif %}
         </div>
-    </section>
+    </details>
 
-    <section class="admin-panel">
-        <div class="panel-header">
+    <details class="admin-panel">
+        <summary>
             <div>
                 <p class="panel-kicker">Daily Checks</p>
                 <h2 class="panel-title">Air Compressor</h2>
             </div>
             <span class="count-pill">{{ compressor_checks|length }}</span>
-        </div>
+        </summary>
         <div class="panel-body">
             {% if compressor_checks %}
                 <div class="table-wrap">
@@ -723,16 +747,18 @@
                 <p class="empty-state">No air compressor checks have been logged yet.</p>
             {% endif %}
         </div>
-    </section>
+    </details>
 
-    <section class="admin-panel">
-        <div class="panel-header">
+    {% include '_cushion_maintenance.html' %}
+
+    <details class="admin-panel">
+        <summary>
             <div>
                 <p class="panel-kicker">Stock Control</p>
                 <h2 class="panel-title">Consumables</h2>
             </div>
             <span class="count-pill">{{ consumables|length }}</span>
-        </div>
+        </summary>
         <div class="panel-body">
             <p class="help-text">Edit Set Stock for exact stock, or use Add / Remove for a one-off adjustment. Use negative numbers to remove stock.</p>
             <form method="POST" action="{{ url_for('cushion_production_admin') }}">
@@ -777,16 +803,16 @@
                 </div>
             </form>
         </div>
-    </section>
+    </details>
 
-    <section class="admin-panel">
-        <div class="panel-header">
+    <details class="admin-panel">
+        <summary>
             <div>
                 <p class="panel-kicker">Live Counts</p>
                 <h2 class="panel-title">Counts By Stage</h2>
             </div>
             <span class="count-pill">{{ total_wip }}</span>
-        </div>
+        </summary>
         <div class="panel-body">
             <div class="reconcile-row">
                 {% for size, stock_count in stock_summary.items() %}
@@ -806,7 +832,7 @@
                 </div>
                 <div class="stage-list">
                     {% for stage in stages %}
-                        <details class="stage-panel" {% if loop.first %}open{% endif %}>
+                        <details class="stage-panel">
                             <summary>
                                 <span class="stage-title">
                                     <span class="stage-number">{{ loop.index }}</span>
@@ -863,10 +889,10 @@
                 </div>
             </form>
         </div>
-    </section>
+    </details>
 
-    <section class="admin-panel">
-        <div class="panel-header">
+    <details class="admin-panel">
+        <summary>
             <div>
                 <p class="panel-kicker">Performance</p>
                 <h2 class="panel-title">Timing Summary</h2>
@@ -880,7 +906,7 @@
                     Avg
                 {% endif %}
             </span>
-        </div>
+        </summary>
         <div class="panel-body">
             <div class="table-wrap">
                 <table class="data-table compact-table">
@@ -908,9 +934,9 @@
                 </table>
             </div>
         </div>
-    </section>
+    </details>
 
-    <details class="admin-panel" open>
+    <details class="admin-panel">
         <summary>
             <div>
                 <p class="panel-kicker">Stock Updates</p>
@@ -962,9 +988,9 @@
                 <p class="panel-kicker">History</p>
                 <h2 class="panel-title">Recent Action Log</h2>
             </div>
-            <a class="small-btn" href="{{ history_url }}">Full History</a>
         </summary>
         <div class="panel-body">
+            <a class="small-btn" href="{{ history_url }}">Full History</a>
             {% if recent_logs %}
                 <div class="table-wrap">
                     <table class="data-table log-table">

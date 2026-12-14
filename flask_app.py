@@ -10842,6 +10842,31 @@ def cushion_maintenance_summary():
     return latest, history
 
 
+def cushion_maintenance_context(today):
+    latest, history = cushion_maintenance_summary()
+    return {
+        "maintenance_items": CUSHION_MAINTENANCE_ITEMS,
+        "maintenance_latest": latest,
+        "maintenance_history": history,
+        "maintenance_today": today.isoformat(),
+        "maintenance_token": session.setdefault("cushion_maintenance_token", uuid.uuid4().hex),
+    }
+
+
+def handle_cushion_maintenance_change(worker_name):
+    token = session.get("cushion_maintenance_token")
+    if not token or token != request.form.get("maintenance_token"):
+        raise ValueError("Reload the page before recording another change.")
+    count, changed_at = record_cushion_maintenance_changes(
+        request.form.getlist("item_key"), request.form.get("change_date"),
+        request.form.get("change_time"), worker_name,
+    )
+    db.session.commit()
+    session.pop("cushion_maintenance_token", None)
+    flash(f"Recorded {count} maintenance change{'s' if count != 1 else ''} "
+          f"for {changed_at:%d/%m/%Y at %H:%M}.", "success")
+
+
 def cushion_router_bearing_lengths_total(since_tracking_start=True):
     # Machine wear accumulates across workers, variants and production batches.
     query = (
@@ -18515,17 +18540,7 @@ def counting_cushions():
             return redirect(url_for('counting_cushions'))
         try:
             if action == "maintenance_change":
-                token = session.get("cushion_maintenance_token")
-                if not token or token != request.form.get("maintenance_token"):
-                    raise ValueError("Reload the page before recording another change.")
-                count, changed_at = record_cushion_maintenance_changes(
-                    request.form.getlist("item_key"), request.form.get("change_date"),
-                    request.form.get("change_time"), worker_name,
-                )
-                db.session.commit()
-                session.pop("cushion_maintenance_token", None)
-                flash(f"Recorded {count} maintenance change{'s' if count != 1 else ''} "
-                      f"for {changed_at:%d/%m/%Y at %H:%M}.", "success")
+                handle_cushion_maintenance_change(worker_name)
             elif action == "add":
                 stage_key = request.form.get('stage_key', '')
                 size_label = request.form.get('size_label', '')
@@ -18609,10 +18624,10 @@ def counting_cushions():
 
     active_batch = get_active_cushion_batch()
     current_stage_key = cushion_current_stage_key(active_batch.batch_number if active_batch else None)
-    maintenance_latest, maintenance_history = cushion_maintenance_summary()
     stage_context = build_cushion_stage_context(highlight_stage_key=current_stage_key)
     stock_summary = cushion_stock_summary()
     today = london_now().date()
+    maintenance = cushion_maintenance_context(today)
     bonus_progress = dashboard_bonus_progress(
         "cushions",
         today.year,
@@ -18651,13 +18666,10 @@ def counting_cushions():
         cushion_month_elapsed_percent=cushion_month_elapsed_percent,
         extra_time_progress=cushion_extra_time_progress("Katie", today.year, today.month),
         compressor_context=cushion_compressor_context(worker_name),
-        maintenance_items=CUSHION_MAINTENANCE_ITEMS,
-        maintenance_latest=maintenance_latest,
-        maintenance_history=maintenance_history,
-        maintenance_today=today.isoformat(),
-        maintenance_token=session.setdefault("cushion_maintenance_token", uuid.uuid4().hex),
-        router_bearing_countdown=cushion_router_bearing_countdown(maintenance_latest),
-        admin_url=url_for('cushion_production_admin')
+        maintenance_open=request.args.get("maintenance") == "1",
+        router_bearing_countdown=cushion_router_bearing_countdown(maintenance["maintenance_latest"]),
+        admin_url=url_for('cushion_production_admin'),
+        **maintenance,
     )
 
 
@@ -18899,7 +18911,9 @@ def cushion_production_admin():
     if request.method == 'POST':
         action = request.form.get('action')
         try:
-            if action == "update_batch":
+            if action == "maintenance_change":
+                handle_cushion_maintenance_change(worker_name)
+            elif action == "update_batch":
                 batch_number = request.form.get('batch_number', '')
                 batch = get_cushion_batch_by_number(batch_number)
                 if not batch:
@@ -19165,6 +19179,7 @@ def cushion_production_admin():
         cushion_batch_display_name=cushion_batch_display_name,
         extra_time_progress=cushion_extra_time_progress("Katie", today.year, today.month),
         bonus_month_label=bonus_goal_month_label(today.year, today.month),
+        **cushion_maintenance_context(today),
     )
 
 
