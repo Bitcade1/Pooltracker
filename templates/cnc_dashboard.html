@@ -89,6 +89,10 @@
         gap: 12px;
     }
 
+    .headline-stats.short-period {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     .headline-stat {
         background: #0f172a;
         color: #ffffff;
@@ -710,7 +714,8 @@
             flex-direction: column;
         }
 
-        .headline-stats {
+        .headline-stats,
+        .headline-stats.short-period {
             grid-template-columns: 1fr;
         }
 
@@ -745,7 +750,7 @@
 
     <div id="queue-change-alert" class="queue-change-alert" hidden></div>
 
-    <section class="headline-stats" aria-label="CNC completion totals">
+    <section class="headline-stats{% if short_period %} short-period{% endif %}" aria-label="CNC completion totals">
         <article class="headline-stat today">
             <div class="headline-stat-label">Completed Today</div>
             <div class="headline-stat-value" id="completed-today-count">{{ completed_today_count }}</div>
@@ -754,11 +759,13 @@
             <div class="headline-stat-label">Daily Avg</div>
             <div class="headline-stat-value">{{ daily_avg_sheets }}</div>
         </article>
+        {% if not short_period %}
         <article class="headline-stat required">
             <div class="headline-stat-label">Needed / Day</div>
             <div class="headline-stat-value">{{ required_sheets_per_day }}</div>
             <span class="headline-stat-note">{{ goal_pacing_note }}</span>
         </article>
+        {% endif %}
         <article class="headline-stat month">
             <div class="headline-stat-label">{% if short_period %}{{ 'Final Total' if period_closed else 'Period Total' }}{% else %}Completed This Month{% endif %}</div>
             <div class="headline-stat-value" id="completed-month-count">{{ completed_period_count }}</div>
@@ -777,6 +784,7 @@
         </article>
     </section>
 
+    {% if not short_period %}
     <section class="bonus-panel">
         <div class="bonus-head">
             <h3>Tom E and Jack E Bonus - {{ period_label }}</h3>
@@ -809,10 +817,11 @@
                 {% endfor %}
             </div>
         {% else %}
-            <div class="bonus-empty">No Tom E and Jack E CNC bonus goal is set for this {{ 'period' if short_period else 'month' }} yet.</div>
+            <div class="bonus-empty">No Tom E and Jack E CNC bonus goal is set for this month yet.</div>
         {% endif %}
     </section>
 
+    {% endif %}
     <section class="queues-grid">
         {% for machine in machine_numbers %}
             <article class="queue-column machine-{{ machine }}" data-machine-number="{{ machine }}">

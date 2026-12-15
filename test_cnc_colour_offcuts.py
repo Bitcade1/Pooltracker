@@ -236,7 +236,7 @@ class CncColourOffcutTests(unittest.TestCase):
             (datetime(2026, 12, 14, 9), '1.00', '90'),
             (datetime(2026, 12, 14, 12, 30), '0.53', '168.8'),
             (datetime(2026, 12, 14, 17), '0.00', 'N/A'),
-            (datetime(2026, 12, 15, 9), '0.00', 'N/A'),
+            (datetime(2026, 12, 14, 23, 59), '0.00', 'N/A'),
         ]
         for now, workdays, needed in cases:
             with self.subTest(now=now), patch.object(tracker, 'london_now', return_value=now):
@@ -244,6 +244,51 @@ class CncColourOffcutTests(unittest.TestCase):
                 self.assertEqual(200, response.status_code)
                 self.assertIn(f'90 left / {workdays} working days through 14 Dec', response.get_data(as_text=True))
                 self.assertIn(f'class="headline-stat-value">{needed}</div>', response.get_data(as_text=True))
+
+    def test_short_dashboard_period_counts_only_15_to_17_december_until_5pm(self):
+        tracker.db.session.add(tracker.BonusGoal(
+            area='cnc', worker_name='Tom E and Jack E', target_count=90, year=2026, month=12,
+        ))
+        normal = self.job('Normal job')
+        offcut = self.job('colour off cut')
+        egger = self.job('Egger job')
+        for job, completed_at in [
+            (normal, datetime(2026, 12, 14, 23, 59, 59)),
+            (normal, datetime(2026, 12, 15)),
+            (offcut, datetime(2026, 12, 16, 12)),
+            (egger, datetime(2026, 12, 17, 17)),
+            (normal, datetime(2026, 12, 17, 17, 0, 1)),
+        ]:
+            tracker.db.session.add(tracker.CncQueueItem(
+                job_id=job.id, machine_number=1, status=tracker.CNC_STATUS_COMPLETED,
+                completed_at=completed_at,
+            ))
+        tracker.db.session.commit()
+
+        for now, total, average, label in [
+            (datetime(2026, 12, 15), '1', '0', 'Period Total'),
+            (datetime(2026, 12, 15, 17), '1', '1', 'Period Total'),
+            (datetime(2026, 12, 16, 12, 30), '1.25', '0.85', 'Period Total'),
+            (datetime(2026, 12, 17, 16, 59), '1.25', '0.42', 'Period Total'),
+            (datetime(2026, 12, 17, 17), '3.25', '1.08', 'Final Total'),
+            (datetime(2026, 12, 17, 21), '3.25', '1.08', 'Final Total'),
+        ]:
+            with self.subTest(now=now), patch.object(tracker, 'london_now', return_value=now):
+                html = self.client.get('/cnc_dashboard').get_data(as_text=True)
+                self.assertIn('15-17 Dec 2026, 5pm UK', html)
+                self.assertIn(label, html)
+                self.assertIn(f'id="completed-month-count">{total}<', html)
+                self.assertIn(f'class="headline-stat-value">{average}</div>', html)
+                self.assertNotIn('Needed / Day', html)
+                self.assertNotIn('Manage Goals', html)
+
+        with patch.object(tracker, 'london_now', return_value=datetime(2026, 12, 18)):
+            html = self.client.get('/cnc_dashboard').get_data(as_text=True)
+            self.assertIn('Completed This Month', html)
+            self.assertIn('Needed / Day', html)
+            self.assertIn('5.25 / 90', html)
+            self.assertIn('id="completed-month-count">5.25<', html)
+        self.assertEqual(5.25, tracker.cnc_monthly_cut_file_history()[0]['total_quantity'])
 
     def test_cnc_goal_preview_respects_the_december_deadline(self):
         for year, month in ((2026, 11), (2026, 12), (2027, 1)):
