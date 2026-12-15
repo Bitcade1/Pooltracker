@@ -85,12 +85,8 @@
 
     .headline-stats {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-    }
-
-    .headline-stats.short-period {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
     }
 
     .headline-stat {
@@ -113,10 +109,6 @@
 
     .headline-stat.average {
         background: #9333ea;
-    }
-
-    .headline-stat.required {
-        background: #b45309;
     }
 
     .headline-stat-label {
@@ -714,8 +706,7 @@
             flex-direction: column;
         }
 
-        .headline-stats,
-        .headline-stats.short-period {
+        .headline-stats {
             grid-template-columns: 1fr;
         }
 
@@ -750,7 +741,7 @@
 
     <div id="queue-change-alert" class="queue-change-alert" hidden></div>
 
-    <section class="headline-stats{% if short_period %} short-period{% endif %}" aria-label="CNC completion totals">
+    <section class="headline-stats" aria-label="CNC completion totals">
         <article class="headline-stat today">
             <div class="headline-stat-label">Completed Today</div>
             <div class="headline-stat-value" id="completed-today-count">{{ completed_today_count }}</div>
@@ -758,14 +749,8 @@
         <article class="headline-stat average">
             <div class="headline-stat-label">Daily Avg</div>
             <div class="headline-stat-value">{{ daily_avg_sheets }}</div>
+            <span class="headline-stat-note">{{ elapsed_workdays }} working day{{ '' if elapsed_workdays == 1 else 's' }}</span>
         </article>
-        {% if not short_period %}
-        <article class="headline-stat required">
-            <div class="headline-stat-label">Needed / Day</div>
-            <div class="headline-stat-value">{{ required_sheets_per_day }}</div>
-            <span class="headline-stat-note">{{ goal_pacing_note }}</span>
-        </article>
-        {% endif %}
         <article class="headline-stat month">
             <div class="headline-stat-label">{% if short_period %}{{ 'Final Total' if period_closed else 'Period Total' }}{% else %}Completed This Month{% endif %}</div>
             <div class="headline-stat-value" id="completed-month-count">{{ completed_period_count }}</div>
