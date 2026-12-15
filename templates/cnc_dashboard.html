@@ -760,8 +760,9 @@
             <span class="headline-stat-note">{{ goal_pacing_note }}</span>
         </article>
         <article class="headline-stat month">
-            <div class="headline-stat-label">Completed This Month</div>
-            <div class="headline-stat-value" id="completed-month-count">{{ completed_month_count }}</div>
+            <div class="headline-stat-label">{% if short_period %}{{ 'Final Total' if period_closed else 'Period Total' }}{% else %}Completed This Month{% endif %}</div>
+            <div class="headline-stat-value" id="completed-month-count">{{ completed_period_count }}</div>
+            {% if short_period %}<span class="headline-stat-note">{{ period_label }}</span>{% endif %}
         </article>
     </section>
 
@@ -778,7 +779,7 @@
 
     <section class="bonus-panel">
         <div class="bonus-head">
-            <h3>Tom E and Jack E Bonus - {{ bonus_month_label }}</h3>
+            <h3>Tom E and Jack E Bonus - {{ period_label }}</h3>
             <a class="bonus-link" href="{{ url_for('bonus_goals') }}">Manage Goals</a>
         </div>
         {% if bonus_progress %}
@@ -808,7 +809,7 @@
                 {% endfor %}
             </div>
         {% else %}
-            <div class="bonus-empty">No Tom E and Jack E CNC bonus goal is set for this month yet.</div>
+            <div class="bonus-empty">No Tom E and Jack E CNC bonus goal is set for this {{ 'period' if short_period else 'month' }} yet.</div>
         {% endif %}
     </section>
 

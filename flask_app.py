@@ -193,6 +193,10 @@ def london_time_filter(value, fmt="%H:%M"):
     return local_value.strftime(fmt) if local_value else "-"
 
 
+def london_local_to_utc(local_value):
+    return local_value - timedelta(hours=1) if is_bst_london_local(local_value) else local_value
+
+
 def london_period_utc_bounds(year, month=None, day=None):
     if day is not None:
         start_date = date(int(year), int(month), int(day))
@@ -209,12 +213,7 @@ def london_period_utc_bounds(year, month=None, day=None):
 
     start_local = datetime.combine(start_date, time.min)
     end_local = datetime.combine(end_date, time.min)
-    start_offset = timedelta(hours=1) if is_bst_london_local(start_local) else timedelta()
-    end_offset = timedelta(hours=1) if is_bst_london_local(end_local) else timedelta()
-    return (
-        start_local - start_offset,
-        end_local - end_offset,
-    )
+    return london_local_to_utc(start_local), london_local_to_utc(end_local)
 
 # Shared serial parsing helper (works with formats like "1059 - 6 - RB").
 def serial_is_6ft(serial):
@@ -1811,11 +1810,15 @@ def cnc_effective_completed_quantity(job_name, quantity):
     return completed_quantity
 
 
-def cnc_completed_quantity_total(year=None, month=None, day=None):
+def cnc_completed_quantity_total(year=None, month=None, day=None, *, start_utc=None, through_utc=None):
     filters = [
         CncQueueItem.status == CNC_STATUS_COMPLETED,
         CncQueueItem.completed_at.isnot(None),
     ]
+    if start_utc is not None:
+        filters.append(CncQueueItem.completed_at >= start_utc)
+    if through_utc is not None:
+        filters.append(CncQueueItem.completed_at <= through_utc)
     if year is not None or month is not None or day is not None:
         now = london_now()
         target_year = int(year or now.year)
@@ -1902,6 +1905,17 @@ def cnc_monthly_cut_file_history():
 # Inclusive last production dates for months with a shutdown.
 PRODUCTION_LAST_WORKDAYS = {(2026, 12): date(2026, 12, 18)}
 CNC_GOAL_DEADLINES = {(2026, 12): date(2026, 12, 14)}
+
+# One-off CNC dashboard period in London time. Keep the final figures on
+# display until the next monthly reporting cycle, without changing history.
+CNC_DASHBOARD_START = datetime(2026, 12, 15)
+CNC_DASHBOARD_FINISH = datetime(2026, 12, 17, 17)
+
+
+def cnc_dashboard_short_period(current_time):
+    return (CNC_DASHBOARD_START <= current_time
+            and current_time.year == CNC_DASHBOARD_FINISH.year
+            and current_time.month == CNC_DASHBOARD_FINISH.month)
 
 
 def is_production_workday(day, excluded_dates=()):
@@ -2016,10 +2030,15 @@ def remaining_shift_work_hours(current_time=None, excluded_dates=None, *, throug
     return remaining_hours + max(today_hours, 0)
 
 
+def cnc_dashboard_deadline(current_time):
+    if cnc_dashboard_short_period(current_time):
+        return CNC_DASHBOARD_FINISH.date()
+    return CNC_GOAL_DEADLINES.get((current_time.year, current_time.month))
+
+
 def cnc_remaining_work_hours(current_time=None, excluded_dates=None):
     current_time = current_time or london_now()
-    deadline = CNC_GOAL_DEADLINES.get((current_time.year, current_time.month))
-    return remaining_shift_work_hours(current_time, excluded_dates, through=deadline)
+    return remaining_shift_work_hours(current_time, excluded_dates, through=cnc_dashboard_deadline(current_time))
 
 
 def next_bonus_goal_month(year, month):
@@ -2060,7 +2079,7 @@ def make_bonus_goal_progress_row(area, worker_name, current_count, target_count,
     }
 
 
-def bonus_goal_progress(area, year=None, month=None):
+def bonus_goal_progress(area, year=None, month=None, *, cnc_total=None):
     ensure_bonus_goal_tables()
     today = date.today()
     year = int(year or today.year)
@@ -2122,8 +2141,9 @@ def bonus_goal_progress(area, year=None, month=None):
         )
         counts = {(worker or "Unknown"): count for worker, count in rows}
     elif area == "cnc":
-        monthly_total = cnc_completed_quantity_total(year=year, month=month)
-        counts = {goal.worker_name: monthly_total for goal in goals}
+        if cnc_total is None:
+            cnc_total = cnc_completed_quantity_total(year=year, month=month)
+        counts = {goal.worker_name: cnc_total for goal in goals}
 
     progress_rows = []
     for goal in goals:
@@ -16358,10 +16378,6 @@ def cnc_dashboard():
         CncQueueItem.completed_at < today_end_utc,
     )
     completed_today_count = cnc_completed_quantity_total(year=today.year, month=today.month, day=today.day)
-    completed_month_count = cnc_completed_quantity_total(year=today.year, month=today.month)
-    elapsed_workdays = cnc_elapsed_workdays(current_time)
-    daily_avg_sheets = completed_month_count / elapsed_workdays if elapsed_workdays else 0
-    daily_avg_sheets_display = f"{daily_avg_sheets:.2f}".rstrip("0").rstrip(".")
     completed_today = (
         CncQueueItem.query
         .options(joinedload(CncQueueItem.job))
@@ -16400,10 +16416,6 @@ def cnc_dashboard():
         if machine_number in machine_runs_today_by_machine:
             machine_runs_today_by_machine[machine_number] = int(run_count or 0)
     total_machine_runs_today = sum(machine_runs_today_by_machine.values())
-    bonus_progress = dashboard_bonus_progress("cnc", today.year, today.month)
-    pacing_goal = max(bonus_progress, key=lambda goal: goal.get("remaining", 0), default=None)
-    cnc_goal_target = pacing_goal.get("target", 0) if pacing_goal else 0
-    cnc_goal_remaining = pacing_goal.get("remaining", 0) if pacing_goal else 0
     bank_holidays_by_month = fetch_uk_bank_holidays()
     cnc_bank_holidays = {
         holiday_date
@@ -16414,7 +16426,32 @@ def cnc_dashboard():
         current_time,
         excluded_dates=cnc_bank_holidays,
     )
-    cnc_goal_deadline = CNC_GOAL_DEADLINES.get((today.year, today.month))
+    cnc_goal_deadline = cnc_dashboard_deadline(current_time)
+    short_period = cnc_dashboard_short_period(current_time)
+    period_closed = short_period and current_time >= CNC_DASHBOARD_FINISH
+    if short_period:
+        completed_period_count = cnc_completed_quantity_total(
+            start_utc=london_local_to_utc(CNC_DASHBOARD_START),
+            through_utc=london_local_to_utc(min(current_time, CNC_DASHBOARD_FINISH)),
+        )
+        total_workdays = count_production_workdays(
+            CNC_DASHBOARD_START.date(), cnc_goal_deadline, cnc_bank_holidays,
+        )
+        elapsed_workdays = total_workdays - remaining_work_hours / 7.5
+        # Use the configured targets without earlier credit or next month's preview.
+        bonus_progress = bonus_goal_progress("cnc", today.year, today.month, cnc_total=completed_period_count)
+        period_label = f"{CNC_DASHBOARD_START:%d}-{CNC_DASHBOARD_FINISH:%d %b %Y}, 5pm UK"
+    else:
+        completed_period_count = cnc_completed_quantity_total(year=today.year, month=today.month)
+        elapsed_workdays = cnc_elapsed_workdays(current_time)
+        bonus_progress = dashboard_bonus_progress("cnc", today.year, today.month)
+        period_label = bonus_goal_month_label(today.year, today.month)
+
+    daily_avg_sheets = completed_period_count / elapsed_workdays if elapsed_workdays else 0
+    daily_avg_sheets_display = f"{daily_avg_sheets:.2f}".rstrip("0").rstrip(".")
+    pacing_goal = max(bonus_progress, key=lambda goal: goal.get("remaining", 0), default=None)
+    cnc_goal_target = pacing_goal.get("target", 0) if pacing_goal else 0
+    cnc_goal_remaining = pacing_goal.get("remaining", 0) if pacing_goal else 0
     if cnc_goal_deadline is None and pacing_goal and pacing_goal.get("next_bonus"):
         next_period = (pacing_goal["period_year"], pacing_goal["period_month"])
         cnc_goal_deadline = CNC_GOAL_DEADLINES.get(next_period)
@@ -16438,10 +16475,15 @@ def cnc_dashboard():
         if remaining_workdays > 0:
             required_sheets_per_day = cnc_goal_remaining / remaining_workdays
             required_sheets_per_day_display = f"{required_sheets_per_day:.1f}".rstrip("0").rstrip(".")
-    if cnc_goal_deadline or (cnc_goal_remaining > 0 and remaining_workdays > 0):
-        goal_pacing_note += f" / {remaining_workdays:.2f} working days"
-    if cnc_goal_deadline:
-        goal_pacing_note += f" through {cnc_goal_deadline:%d %b}"
+    if period_closed:
+        goal_pacing_note += " / Period closed"
+    else:
+        if cnc_goal_deadline or (cnc_goal_remaining > 0 and remaining_workdays > 0):
+            goal_pacing_note += f" / {remaining_workdays:.2f} working days"
+        if cnc_goal_deadline:
+            goal_pacing_note += f" through {cnc_goal_deadline:%d %b}"
+        if short_period:
+            goal_pacing_note += " at 5pm"
     mdf_inventory = _get_or_create_mdf_inventory()
     if mdf_inventory in db.session.new:
         db.session.commit()
@@ -16459,9 +16501,11 @@ def cnc_dashboard():
         daily_avg_sheets=daily_avg_sheets_display,
         required_sheets_per_day=required_sheets_per_day_display,
         goal_pacing_note=goal_pacing_note,
-        completed_month_count=completed_month_count,
+        completed_period_count=completed_period_count,
+        short_period=short_period,
+        period_closed=period_closed,
         bonus_progress=bonus_progress,
-        bonus_month_label=bonus_goal_month_label(today.year, today.month),
+        period_label=period_label,
         mdf_inventory=mdf_inventory,
         render_time=current_time.strftime("%d/%m/%Y %H:%M")
     )
