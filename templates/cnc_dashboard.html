@@ -840,7 +840,9 @@
                                 <div class="notes">{{ item.job.notes }}</div>
                             {% endif %}
                             {% if loop.first %}
-                                <button type="button" class="complete-btn" data-item-id="{{ item.id }}">Complete</button>
+                                <button type="button" class="complete-btn" data-item-id="{{ item.id }}"
+                                        aria-keyshortcuts="{{ machine }}"
+                                        title="Press {{ machine }} to log a cut on CNC {{ machine }}">Complete</button>
                             {% endif %}
                         </div>
                         {% set queue_ns.previous_group = changeover_group %}
@@ -1160,6 +1162,23 @@
                 alert(error.message || "Unable to undo completion.");
             }
         });
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.repeat || event.isComposing ||
+            event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+            !/^[1-4]$/.test(event.key)) {
+            return;
+        }
+        if (event.target.isContentEditable || event.target.closest("input, textarea, select")) {
+            return;
+        }
+
+        const button = document.querySelector(`.complete-btn[aria-keyshortcuts="${event.key}"]`);
+        if (button && !button.disabled && !completionInProgress) {
+            event.preventDefault();
+            button.click();
+        }
     });
 
     document.querySelectorAll(".complete-btn").forEach((button) => {
