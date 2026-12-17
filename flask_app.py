@@ -20,6 +20,7 @@ import zipfile
 from xml.etree import ElementTree
 from math import ceil, floor, gcd
 from io import StringIO, BytesIO
+from sales_forecast import sales_forecast
 from invoice_sheet_sync import InvoiceSyncError, fetch_invoice_source, source_order_identity, source_order_date
 from invoice_email import InvoiceEmailError, load_config as load_invoice_email_config, register_invoice_email, render_pdf
 from invoice_email import session_secret as invoice_email_session_secret
@@ -19748,73 +19749,36 @@ def sales_extrapolation():
         flash("Please log in first.", "error")
         return redirect(url_for('login'))
 
-    # Define the product list (in the exact order requested)
-    products = [
-        "7ft - Black",
-        "7ft - Rustic Oak",
-        "7ft - Grey Oak",
-        "7ft - Stone",
-        "6ft - Black", 
-        "6ft - Rustic Oak",
-        "6ft - Grey Oak",
-        "6ft - Stone"
-    ]
-    
-    # Initialize data dictionary for the template
-    data = {
-        'products': products,
-        'current_sales': {product: 0 for product in products},
-        'extrapolated_sales': {product: 0 for product in products},
-        'total_current': 0,
-        'total_extrapolated': 0,
-        'current_period': 30,  # Default current period in days
-        'target_period': 365,   # Default target period in days
-    }
-    
-    if request.method == 'POST':
-        try:
-            # Get the current period and target period from form
-            current_period = int(request.form.get('current_period', 30))
-            target_period = int(request.form.get('target_period', 365))
-            
-            # Validate input periods
-            if current_period <= 0 or target_period <= 0:
-                flash("Periods must be positive numbers.", "error")
-                return redirect(url_for('sales_extrapolation'))
-            
-            # Store the current and target periods in data dict
-            data['current_period'] = current_period
-            data['target_period'] = target_period
-            
-            # Calculate the extrapolation ratio
-            extrapolation_ratio = target_period / current_period
-            
-            # Process sales data for each product
-            total_current = 0
-            total_extrapolated = 0
-            
-            for product in products:
-                # Get the current sales from the form
-                current_sales = int(request.form.get(f'sales_{product.replace(" ", "_").replace("-", "")}', 0))
-                data['current_sales'][product] = current_sales
-                total_current += current_sales
-                
-                # Calculate extrapolated sales
-                extrapolated_sales = round(current_sales * extrapolation_ratio)
-                data['extrapolated_sales'][product] = extrapolated_sales
-                total_extrapolated += extrapolated_sales
-            
-            # Store totals in data dict
-            data['total_current'] = total_current
-            data['total_extrapolated'] = total_extrapolated
-            
-            flash("Sales data extrapolation complete!", "success")
-            
-        except ValueError:
-            flash("Please enter valid numbers for all fields.", "error")
-            return redirect(url_for('sales_extrapolation'))
-    
-    return render_template('sales_extrapolation.html', **data)
+    # The page must also work before the invoice tables have been initialised.
+    state = None
+    if inspect(db.engine).has_table(InvoiceSheetSyncState.__tablename__):
+        state = db.session.get(InvoiceSheetSyncState, 1)
+    source = json.loads(state.data_json)["source"] if state else invoice_order_seed_source()
+    stale = state and state.last_success_at and datetime.utcnow() - state.last_success_at > timedelta(minutes=15)
+    today = london_now().date()
+    params = request.form if request.method == 'POST' else request.args
+    try:
+        history_days = int(params.get('current_period', 90))
+        horizon = int(params.get('target_period', 365))
+        if not (1 <= history_days <= 3650 and 1 <= horizon <= 3650):
+            raise ValueError
+        manual = None
+        if request.method == 'POST' and params.get('mode') == 'manual':
+            manual = {p["sku"]: int(params["sales_" + p["sku"]]) for p in source["products"]}
+            if any(count < 0 or count > 999999 for count in manual.values()):
+                raise ValueError
+    except (KeyError, ValueError):
+        flash("Enter 1 to 3,650 days and whole table counts from 0 to 999,999. "
+              "If the sheet changed, reload manual entry.", "error")
+        return redirect(url_for('sales_extrapolation'))
+
+    report = sales_forecast(source, today, history_days, horizon, manual)
+    if params.get('mode') == 'manual' and manual is None:
+        # Start a what-if calculation with exactly the quantities and days shown.
+        report.update(manual=True, history_days=report["days"], has_history=True)
+    return render_template('sales_extrapolation.html', source=source, sync=state,
+                           stale=stale, **report)
+
 
 import tinytuya
 from flask import flash, redirect, url_for

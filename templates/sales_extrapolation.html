@@ -1,227 +1,166 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sales Extrapolation - Pool Table Tracker</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-    <style>
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        .form-header {
-            text-align: center;
-            margin-bottom: 20px;
-        }
-        .form-group {
-            margin-bottom: 15px;
-        }
-        .form-section {
-            margin-bottom: 30px;
-            padding: 20px;
-            background-color: #f9f9f9;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .form-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-        .form-row label {
-            flex: 1;
-            font-weight: bold;
-        }
-        .form-row input {
-            flex: 1;
-            padding: 8px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-        }
-        .button-container {
-            text-align: center;
-            margin-top: 20px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 20px;
-        }
-        th, td {
-            padding: 12px;
-            text-align: center;
-            border-bottom: 1px solid #ddd;
-        }
-        th {
-            background-color: #007bff;
-            color: white;
-            font-weight: bold;
-        }
-        tr:nth-child(even) {
-            background-color: #f2f2f2;
-        }
-        .total-row {
-            font-weight: bold;
-            background-color: #d1ecf1;
-        }
-        .card {
-            background-color: #fff;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-        .card-title {
-            font-size: 1.2em;
-            color: #007bff;
-            margin-bottom: 15px;
-            border-bottom: 1px solid #eee;
-            padding-bottom: 10px;
-        }
-        .menu-button {
-            display: inline-block;
-            padding: 10px 20px;
-            background-color: #6c757d;
-            color: white;
-            text-decoration: none;
-            border-radius: 5px;
-            margin-top: 20px;
-        }
-        .menu-button:hover {
-            background-color: #5a6268;
-            text-decoration: none;
-        }
-        .section-header {
-            background-color: #e9f5ff;
-            padding: 10px;
-            margin: 15px 0 10px 0;
-            border-radius: 4px;
-            font-weight: bold;
-            text-align: left;
-        }
-        .table-divider {
-            background-color: #f0f8ff;
-            font-weight: bold;
-        }
-    </style>
-    {% include '_work_head.html' %}
-</head>
-<body class="work-page sales_extrapolation simple container-page">
-    {% include '_work_header.html' %}
-    <div class="container">
-        <h1>Sales Extrapolation</h1>
-        
-        
-        <!-- Flash Messages -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-messages">
-                    {% for category, message in messages %}
-                        <p class="flash {{ category }}">{{ message }}</p>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
-        
-        <div class="card">
-            <div class="card-title">Configure Extrapolation</div>
-            <form method="POST" action="{{ url_for('sales_extrapolation') }}">
-                <div class="form-row">
-                    <label for="current_period">Current Period (days):</label>
-                    <input type="number" id="current_period" name="current_period" value="{{ current_period }}" min="1" required>
-                </div>
-                <div class="form-row">
-                    <label for="target_period">Target Period (days):</label>
-                    <input type="number" id="target_period" name="target_period" value="{{ target_period }}" min="1" required>
-                </div>
-                
-                <div class="card-title">Enter Current Sales Data</div>
-                
-                <!-- 7ft Tables Section -->
-                <div class="section-header">7ft Tables</div>
-                {% for product in products if product.startswith('7ft') %}
-                    <div class="form-row">
-                        <label for="sales_{{ product.replace(' ', '_').replace('-', '') }}">{{ product }}:</label>
-                        <input type="number" id="sales_{{ product.replace(' ', '_').replace('-', '') }}" 
-                            name="sales_{{ product.replace(' ', '_').replace('-', '') }}" 
-                            value="{{ current_sales[product] }}" min="0" required>
-                    </div>
-                {% endfor %}
-                
-                <!-- 6ft Tables Section -->
-                <div class="section-header">6ft Tables</div>
-                {% for product in products if product.startswith('6ft') %}
-                    <div class="form-row">
-                        <label for="sales_{{ product.replace(' ', '_').replace('-', '') }}">{{ product }}:</label>
-                        <input type="number" id="sales_{{ product.replace(' ', '_').replace('-', '') }}" 
-                            name="sales_{{ product.replace(' ', '_').replace('-', '') }}" 
-                            value="{{ current_sales[product] }}" min="0" required>
-                    </div>
-                {% endfor %}
-                
-                <div class="button-container">
-                    <button type="submit" class="button">Calculate Extrapolation</button>
-                </div>
-            </form>
+{% extends 'work_page.html' %}
+{% set page_theme = 'sales_extrapolation' %}
+{% block title %}Sales forecast{% endblock %}
+{% block content %}
+{% from '_tracker_ui.html' import icon %}
+<link rel="stylesheet" href="{{ url_for('static', filename='sales-forecast.css') }}">
+<main class="forecast">
+    <header class="intro">
+        <div>
+            <h1>Sales forecast</h1>
+            <p>Estimate demand from HLD orders by delivery date.</p>
         </div>
-        
-        <!-- Results Section -->
-        {% if total_current > 0 %}
-            <div class="card">
-                <div class="card-title">Extrapolation Results</div>
-                <p>Extrapolating from {{ current_period }} days to {{ target_period }} days (ratio: {{ (target_period / current_period) | round(2) }})</p>
-                
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Product</th>
-                            <th>Current Sales<br>({{ current_period }} days)</th>
-                            <th>Extrapolated Sales<br>({{ target_period }} days)</th>
-                        </tr>
-                    </thead>
+        <div class="source">
+            <a href="{{ source.source_url }}" target="_blank" rel="noopener">{{ icon('sets') }} {{ source.source_title }} &nearr;</a>
+            <p>{% if sync and sync.last_success_at %}Last synced {{ sync.last_success_at|london_time('%d %b %Y, %H:%M') }} UK
+            {% else %}Saved import &middot; {{ source.imported_on }}{% endif %}</p>
+        </div>
+    </header>
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="warning" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% if not sync or not sync.last_success_at or sync.last_error or stale %}
+    <p class="warning" role="status">
+        {% if sync and sync.last_error %}The last Google Sheets sync failed.
+        {% elif stale %}The Google Sheets sync is overdue.
+        {% else %}Google Sheets has not synced yet.{% endif %}
+        Saved orders may be out of date. <a href="{{ url_for('invoice_generator') }}">Check sync</a>
+    </p>
+    {% endif %}
+
+    <form method="{{ 'post' if manual else 'get' }}" action="{{ url_for('sales_extrapolation') }}">
+        <section class="panel controls-row" aria-label="Forecast settings">
+            <div class="modes">
+                {% if manual %}
+                <a href="{{ url_for('sales_extrapolation', current_period=history_days, target_period=horizon) }}">Google Sheets</a>
+                <span>Manual entry</span><input type="hidden" name="mode" value="manual">
+                {% else %}
+                <span>Google Sheets</span><a href="{{ url_for('sales_extrapolation', mode='manual', current_period=history_days, target_period=horizon) }}">Manual entry</a>
+                {% endif %}
+            </div>
+            <label>History (days) <input type="number" min="1" max="3650" name="current_period" required value="{{ history_days }}"></label>
+            <label>Forecast (days) <input type="number" min="1" max="3650" name="target_period" required value="{{ horizon }}"></label>
+            <button type="submit" class="apply">Update forecast {{ icon('arrow') }}</button>
+        </section>
+        {% if manual %}
+        <p class="note">Edit the table counts below to try a different scenario. Manual figures stay on this page. Scheduled orders still come from Google Sheets.</p>
+        {% elif not has_history %}
+        <p class="warning">No past orders in this period. Increase the history or use manual entry to forecast demand.</p>
+        {% elif days < history_days %}
+        <p class="note">History starts at the first sheet delivery on {{ start.strftime('%d %b %Y') }}. The forecast uses {{ days }} available days.</p>
+        {% endif %}
+        <div class="stats">
+            <div><span>{{ 'Manual total' if manual else 'Past orders' }}</span>
+                <strong>{{ '{:,}'.format(total) }}</strong>
+                <small>{% if manual %}Over {{ days }} days{% else %}{{ start.strftime('%d %b %Y') }} &ndash; {{ yesterday.strftime('%d %b %Y') }}{% endif %}</small>
+            </div>
+            <div><span>Weekly average</span>
+                <strong>{{ '%.1f'|format(total * 7 / days) if has_history else '&mdash;'|safe }}</strong>
+                <small>Tables per 7 days</small>
+            </div>
+            <div class="highlight"><span>Forecast tables</span>
+                <strong>{{ '{:,}'.format(projected) if has_history else '&mdash;'|safe }}</strong>
+                <small>{{ today.strftime('%d %b %Y') }} &ndash; {{ end.strftime('%d %b %Y') }}</small>
+            </div>
+            <div><span>Already scheduled</span>
+                <strong>{{ '{:,}'.format(booked) }}</strong>
+                <small>{% if last_delivery and last_delivery < end %}Sheet ends {{ last_delivery.strftime('%d %b %Y') }}{% else %}In the next {{ horizon }} days{% endif %}</small>
+            </div>
+        </div>
+
+        {% if not manual and months %}
+        <section class="panel overview">
+            <div class="chart">
+                <div class="section-title">
+                    <h2>Monthly orders</h2>
+                    <div class="legend"><span>Past</span><span>Scheduled</span></div>
+                </div>
+                <p>Select a month to see its deliveries.</p>
+                <div class="scroll">
+                    <div class="bars">
+                        {% for month, data in months.items() %}
+                        <button type="button" class="month" aria-pressed="false" data-month="{{ month }}"
+                                aria-label="{{ month.strftime('%B %Y') }}, {{ data.past }} past and {{ data.future }} scheduled tables">
+                            <span class="column">
+                                <b>{{ data.past + data.future }}</b>
+                                {% if data.future %}<i class="future" style="height:{{ data.future * 100 / peak }}%"></i>{% endif %}
+                                {% if data.past %}<i class="past" style="height:{{ data.past * 100 / peak }}%"></i>{% endif %}
+                            </span>
+                            <span>{{ month.strftime('%b %y') }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="deliveries" aria-live="polite">
+                <h2 id="delivery-title">Upcoming deliveries</h2>
+                {% for month, data in months.items() %}
+                {% for order in data.deliveries %}
+                <div class="delivery" data-month="{{ month }}" data-upcoming="{{ 1 if order.date >= today else 0 }}" {% if order.date < today %}hidden{% endif %}>
+                    <span>{{ order.date.strftime('%d %b %Y') }}</span><strong>{{ order.total }}</strong>
+                </div>
+                {% endfor %}
+                {% endfor %}
+                <p id="no-deliveries" hidden>No upcoming deliveries on the sheet.</p>
+                <button type="button" id="upcoming" hidden>Show upcoming deliveries</button>
+            </div>
+        </section>
+        <script>
+        (() => {
+            const buttons = document.querySelectorAll('.forecast .month');
+            const rows = document.querySelectorAll('.forecast .delivery');
+            const reset = document.getElementById('upcoming');
+            function show(selected) {
+                buttons.forEach(button => button.setAttribute('aria-pressed', button === selected));
+                rows.forEach(row => {
+                    row.hidden = selected ? row.dataset.month !== selected.dataset.month : row.dataset.upcoming !== '1';
+                });
+                document.getElementById('delivery-title').textContent = selected
+                    ? selected.getAttribute('aria-label').split(',')[0] + ' deliveries' : 'Upcoming deliveries';
+                reset.hidden = !selected;
+                document.getElementById('no-deliveries').hidden = Array.from(rows).some(row => !row.hidden);
+            }
+            buttons.forEach(button => button.addEventListener('click', () => show(button)));
+            reset.addEventListener('click', () => show(null));
+            show(null);
+        })();
+        </script>
+        {% endif %}
+
+        {% if notices %}
+        <details class="notices">
+            <summary>{{ notices|length }} sheet notice{{ 's' if notices|length != 1 }}</summary>
+            {% for notice in notices %}<p>{{ notice }}</p>{% endfor %}
+        </details>
+        {% endif %}
+        <section class="panel products">
+            <div class="section-title">
+                <h2>{{ 'Manual sales figures' if manual else 'Forecast by product' }}</h2>
+                {% if has_history %}
+                <div class="sizes">{% for size, count in sizes|dictsort %}<span>{{ size }} forecast <b>{{ count }}</b></span>{% endfor %}</div>
+                {% endif %}
+            </div>
+            <p>Forecast = {{ 'entered' if manual else 'past' }} tables &divide; {{ days }} days &times; {{ horizon }} days. Scheduled orders are shown separately for comparison. {% if last_delivery and last_delivery < end %}The last date on the sheet is {{ last_delivery.strftime('%d %b %Y') }}.{% endif %}</p>
+            <div class="scroll">
+                <table aria-label="Table counts by product">
+                    <thead><tr><th>Product</th><th>{{ 'Entered' if manual else 'Past orders' }}</th><th>Forecast</th><th>Scheduled</th></tr></thead>
                     <tbody>
-                        <!-- 7ft Models -->
-                        <tr class="table-divider">
-                            <td colspan="3"><strong>7ft Models</strong></td>
+                        {% for row in rows %}
+                        <tr>
+                            <th scope="row">{{ row.name }}</th>
+                            <td>{% if manual %}<input type="number" min="0" max="999999" name="sales_{{ row.sku }}" aria-label="{{ row.name }}" value="{{ row.count }}" required>{% else %}{{ row.count }}{% endif %}</td>
+                            <td>{{ row.projected if has_history else '&mdash;'|safe }}</td>
+                            <td>{{ row.booked }}</td>
                         </tr>
-                        {% for product in products if product.startswith('7ft') %}
-                            <tr>
-                                <td>{{ product }}</td>
-                                <td>{{ current_sales[product] }}</td>
-                                <td>{{ extrapolated_sales[product] }}</td>
-                            </tr>
                         {% endfor %}
-                        
-                        <!-- 6ft Models -->
-                        <tr class="table-divider">
-                            <td colspan="3"><strong>6ft Models</strong></td>
-                        </tr>
-                        {% for product in products if product.startswith('6ft') %}
-                            <tr>
-                                <td>{{ product }}</td>
-                                <td>{{ current_sales[product] }}</td>
-                                <td>{{ extrapolated_sales[product] }}</td>
-                            </tr>
-                        {% endfor %}
-                        
-                        <!-- Totals row -->
-                        <tr class="total-row">
-                            <td>Total</td>
-                            <td>{{ total_current }}</td>
-                            <td>{{ total_extrapolated }}</td>
-                        </tr>
                     </tbody>
+                    <tfoot><tr><th scope="row">All tables</th><td>{{ total }}</td><td>{{ projected if has_history else '&mdash;'|safe }}</td><td>{{ booked }}</td></tr></tfoot>
                 </table>
             </div>
-        {% endif %}
-        
-        <!-- Back to Menu Button -->
-        <div class="back-to-menu">
-            <a href="{{ url_for('home') }}" class="menu-button">Back to Main Menu</a>
-        </div>
-    </div>
-</body>
-</html>
+            {% if manual %}<button class="apply">Update forecast {{ icon('arrow') }}</button>{% endif %}
+        </section>
+    </form>
+    <p class="footnote">The Orders tab gives delivery dates and quantities. It does not confirm dispatch or payment. Invoice edits and extra purchase orders only count if they appear on the sheet.</p>
+</main>
+{% endblock %}

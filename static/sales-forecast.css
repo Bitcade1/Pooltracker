@@ -1,0 +1,123 @@
+.forecast {
+    --past: #08776e;
+    --future: #4473bd;
+    font-variant-numeric: tabular-nums;
+}
+.forecast :is(p,h2), .work-page .forecast h1 { margin: 0; }
+.forecast p, .forecast small { color: var(--muted); font-size: .91rem; }
+.forecast a, .forecast #upcoming { color: var(--teal); font-weight: 650; }
+.forecast .icon { width: 19px; height: 19px; }
+.forecast .intro, .forecast .section-title, .forecast .delivery, .forecast .controls-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+}
+.forecast .intro { margin-bottom: 20px; }
+.forecast .intro p { margin-top: 4px; }
+.forecast .source { text-align: right; }
+.forecast .source a, .forecast .apply {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+}
+.forecast form { margin: 0; gap: 18px; }
+.forecast .controls-row { padding: 16px 20px; }
+.forecast label, .forecast .modes { color: var(--ink); font-size: .9rem; font-weight: 600; }
+.forecast .modes { display: flex; background: #edf2f7; border-radius: 9px; padding: 4px; }
+.forecast .modes > * { padding: 8px 13px; text-align: center; border-radius: 6px; }
+.forecast .modes span { background: white; box-shadow: 0 1px 4px #0d28441a; }
+.forecast .modes a { text-decoration: none; color: var(--muted); }
+.forecast .modes a:hover, .forecast .source a:hover { text-decoration: underline; }
+.forecast input[type=number] { width: 94px; margin: 0 0 0 6px; text-align: right; }
+.forecast .apply { background: var(--teal); padding: 11px 17px; }
+.forecast .apply:hover { background: #075e58; }
+.forecast .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.forecast .stats > div {
+    display: grid;
+    background: white;
+    padding: 18px 20px;
+    border-radius: 13px;
+    border: 1px solid var(--line);
+}
+.forecast .stats span { font-size: .93rem; font-weight: 600; }
+.forecast .stats strong { font-size: 2.2rem; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.forecast .stats .highlight { background: var(--navy); color: white; border-color: var(--navy); }
+.forecast .highlight strong { color: #6be2cf; }
+.forecast .highlight small { color: #d3e4f3; }
+.forecast .overview { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(250px, 1fr); }
+.forecast .chart, .forecast .deliveries { min-width: 0; padding: 20px 24px; }
+.forecast .legend, .forecast .sizes { display: flex; flex-wrap: wrap; gap: 16px; font-size: .87rem; color: var(--muted); }
+.forecast .legend span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px;
+    border-radius: 3px; margin-right: 6px; background: var(--past);
+}
+.forecast .legend span + span::before, .forecast .future { background: var(--future); }
+.forecast .past { background: var(--past); }
+.forecast .scroll { overflow-x: auto; }
+.forecast .bars { display: flex; gap: 3px; margin-top: 15px; }
+.forecast .month {
+    background: transparent; color: var(--ink); padding: 32px 0 6px;
+    font-size: .85rem; flex: 1 0 58px; border: 0; margin: 0;
+}
+.forecast .month:hover, .forecast .month[aria-pressed=true] { background: #edf6f8; }
+.forecast .month:focus-visible { outline-offset: -3px; }
+.forecast .column {
+    display: flex; flex-direction: column; align-items: center; justify-content: end;
+    height: 132px; margin-bottom: 9px; border-bottom: 1px solid var(--line);
+}
+.forecast .column b { margin-bottom: 6px; }
+.forecast .column i { width: min(68%, 50px); flex-shrink: 0; }
+.forecast .column i:first-of-type { border-radius: 5px 5px 0 0; }
+.forecast .deliveries { border-left: 1px solid var(--line); max-height: 318px; overflow: auto; }
+.forecast .deliveries h2 { margin-bottom: 8px; }
+.forecast .delivery { padding: 6px 0; border-bottom: 1px solid #edf2f7; font-size: .93rem; }
+.forecast [hidden] { display: none; }
+.forecast #upcoming { font-size: .9rem; padding: 10px 0; background: none; text-align: left; }
+.forecast .products { overflow: hidden; }
+.forecast .products .section-title { padding: 20px 22px 6px; }
+.forecast .products p { padding: 0 22px 16px; }
+.forecast .sizes b { margin-left: 4px; color: var(--teal); font-size: 1rem; }
+.forecast table { margin: 0; width: 100%; border-collapse: collapse; }
+.forecast :is(th,td) { text-align: right; padding: 11px 22px; border-bottom: 1px solid #e4ebf2; }
+.forecast th:first-child { text-align: left; }
+.forecast tbody th { font-weight: 550; }
+.forecast thead { background: #edf3f9; color: #425a71; }
+.forecast tbody :nth-child(3) { color: var(--teal); font-weight: 700; background: #f1fbf9; }
+.forecast tbody tr:hover { background: #f6f9fb; }
+.forecast tfoot { background: #dff4f1; font-weight: 700; }
+.forecast .products .apply { margin: 16px 20px; }
+.forecast .warning, .forecast .notices, .forecast .note {
+    padding: 11px 16px; border-radius: 9px; background: #fff5dd; color: #77470e; font-size: .91rem;
+}
+.forecast .notices summary { cursor: pointer; font-weight: 650; list-style: none; }
+.forecast .notices summary::before { content: "+ "; }
+.forecast .notices[open] summary::before { content: "- "; }
+.forecast .notices p { margin-top: 6px; color: inherit; }
+.forecast .intro ~ .warning { margin-bottom: 14px; }
+.forecast .note { background: #e4f3fb; color: #235271; }
+.forecast .footnote { margin-top: 14px; }
+@media (max-width: 1030px) {
+    .forecast .stats { grid-template-columns: repeat(2, 1fr); }
+    .forecast .modes { width: 100%; }
+    .forecast .modes > * { flex: 1; }
+}
+@media (max-width: 760px) {
+    .forecast .source { text-align: left; }
+    .forecast .overview { grid-template-columns: 1fr; }
+    .forecast .deliveries { border: 0; border-top: 1px solid var(--line); }
+    .forecast .chart, .forecast .deliveries, .forecast .controls-row { padding: 15px; }
+    .forecast .stats { gap: 8px; }
+    .forecast .stats > div { padding: 12px; }
+    .forecast .stats strong { font-size: 1.8rem; }
+    .forecast .stats small { font-size: .8rem; }
+    .forecast .controls-row label { width: calc(50% - 6px); }
+    .forecast .controls-row input[type=number] { width: 100%; margin: 4px 0 0; }
+    .forecast .apply { width: 100%; }
+    .forecast .products .apply { width: calc(100% - 40px); }
+    .forecast :is(th,td) { padding: 10px 12px; }
+    .forecast th:first-child { position: sticky; left: 0; background: #f5f9fb; white-space: normal; width: 140px; min-width: 115px; }
+}
