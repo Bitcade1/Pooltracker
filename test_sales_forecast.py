@@ -74,7 +74,9 @@ class ForecastPageTests(unittest.TestCase):
 
     def test_sheet_and_manual_scenarios_are_read_only(self):
         tracker.InvoiceSheetSyncState.__table__.create(tracker.db.engine)
-        snapshot = json.dumps({"source": sample_source()})
+        source = sample_source()
+        source["products"].append(dict(sku="C", description="PO only"))
+        snapshot = json.dumps({"source": source})
         state = tracker.InvoiceSheetSyncState(id=1, data_json=snapshot,
                                               last_success_at=datetime.utcnow() - timedelta(hours=2))
         tracker.db.session.add(state)
@@ -82,6 +84,7 @@ class ForecastPageTests(unittest.TestCase):
         page = self.client.get(self.path + "?current_period=1&target_period=2")
         self.assertIn(b"sync is overdue", page.data)
         self.assertIn(b"Champion 6FT Rustic Black", page.data)
+        self.assertNotIn(b"PO only", page.data)
         self.assertIn(b"<strong>10</strong>", page.data)
         self.assertIn(b"<strong>43</strong>", page.data)
         data = dict(mode="manual", current_period=30, target_period=60, sales_A=5, sales_B=7)

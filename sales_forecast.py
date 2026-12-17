@@ -17,6 +17,13 @@ def project_units(counts, days, horizon):
     return projected
 
 
+def sheet_catalogue(source):
+    # The invoice catalogue also retains PO-only and retired products.
+    # Each sheet column includes a key even for zero-volume SKUs.
+    skus = {sku for order in source["invoices"] for sku in order["quantities"]}
+    return [p for p in source["products"] if not skus or p["sku"] in skus]
+
+
 def sales_forecast(source, today, history_days, horizon, manual=None):
     orders = sorted(
         [(date.fromisoformat(source_order_date(order, source)[0]), order)
@@ -51,7 +58,7 @@ def sales_forecast(source, today, history_days, horizon, manual=None):
 
     if manual is not None:
         history = Counter(manual)
-    products = source["products"]
+    products = sheet_catalogue(source)
     counts = [history[p["sku"]] for p in products]
     projections = project_units(counts, days, horizon)
     rows = []

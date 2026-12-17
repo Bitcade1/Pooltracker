@@ -20,7 +20,7 @@ import zipfile
 from xml.etree import ElementTree
 from math import ceil, floor, gcd
 from io import StringIO, BytesIO
-from sales_forecast import sales_forecast
+from sales_forecast import sales_forecast, sheet_catalogue
 from invoice_sheet_sync import InvoiceSyncError, fetch_invoice_source, source_order_identity, source_order_date
 from invoice_email import InvoiceEmailError, load_config as load_invoice_email_config, register_invoice_email, render_pdf
 from invoice_email import session_secret as invoice_email_session_secret
@@ -19764,7 +19764,7 @@ def sales_extrapolation():
             raise ValueError
         manual = None
         if request.method == 'POST' and params.get('mode') == 'manual':
-            manual = {p["sku"]: int(params["sales_" + p["sku"]]) for p in source["products"]}
+            manual = {p["sku"]: int(params["sales_" + p["sku"]]) for p in sheet_catalogue(source)}
             if any(count < 0 or count > 999999 for count in manual.values()):
                 raise ValueError
     except (KeyError, ValueError):
