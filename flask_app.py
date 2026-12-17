@@ -18033,7 +18033,7 @@ def material_calculator():
         {"name": "H1330 ST10 SANTA FE", "field": "num_tables_H1330"},
         {"name": "H1313 ST10 GREY BROWN WHITE RIVER OAK", "field": "num_tables_H1313"},
         {"name": "F637 ST10 WHITE CHROMIX", "field": "num_tables_F637"},
-        {"name": "F767 ST9 CUBANIT GREY", "field": "num_tables_F767_GREY"},
+        {"name": "U999 S19", "field": "num_tables_F767_GREY"},
         {"name": "F767 ST9 BLACK", "field": "num_tables_F767_BLACK"}
     ]
     
