@@ -3754,216 +3754,136 @@ def admin():
         threshold_section_open=threshold_section_open
     )
 
+def _dashboard_range(args, today):
+    """Resolve the trend window, keeping bookmarked relative ranges working."""
+    def shift(month, offset):
+        year, index = divmod(month.year * 12 + month.month - 1 + offset, 12)
+        return date(year, index + 1, 1)
+
+    def month_arg(name):
+        try:
+            month = datetime.strptime(args.get(name, ''), '%Y-%m').date()
+            if 1900 <= month.year <= 9998:
+                return month
+        except ValueError:
+            pass
+        return None
+
+    current = today.replace(day=1)
+    back = min(36, max(0, args.get('months_back', 11, type=int)))
+    forward = min(12, max(0, args.get('months_forward', 0, type=int)))
+    start = month_arg('start_month')
+    end = month_arg('end_month')
+    first = start or shift(current, -back)
+    last = max(first, end or shift(current, forward))
+    count = min(60, (last.year - first.year) * 12 + last.month - first.month + 1)
+    months = [shift(first, i) for i in range(count)]
+    return months, dict(months_back=back, months_forward=forward,
+                        start_month=start.strftime('%Y-%m') if start else '',
+                        end_month=end.strftime('%Y-%m') if end else '',
+                        limited=months[-1] < last)
+
+
+def _dashboard_output(first, today):
+    """Aggregate one row per local day for each area, without changing stock."""
+    daily = defaultdict(lambda: defaultdict(int))
+    cuts = {'wood36': defaultdict(lambda: defaultdict(int)),
+            'cnc': defaultdict(lambda: defaultdict(int))}
+    start = datetime.combine(first, time.min)
+    stop = datetime.combine(today + timedelta(days=1), time.min)
+    tables = set(inspect(db.engine).get_table_names())
+    missing = []
+    for key, column in (('pods', CompletedPods.date), ('bodies', CompletedTable.date),
+                        ('rails', TopRail.date), ('cushions', CushionCompletedSet.completed_at)):
+        if column.class_.__table__.name not in tables:
+            missing.append(key)
+            continue
+        if isinstance(column.type, db.DateTime):
+            day = func.date(column, type_=db.Date)
+            bounds = (column >= start, column < stop)
+        else:
+            day = column
+            bounds = (column >= first, column <= today)
+        for recorded, total in db.session.query(day, func.count()).filter(*bounds).group_by(day):
+            daily[key][recorded] = total
+
+    # A file can yield several different pieces. Only the sheet log counts cuts.
+    sheet = Cut36mmWoodSheet
+    if sheet.__table__.name in tables:
+        day = func.date(sheet.recorded_at, type_=db.Date)
+        rows = db.session.query(day, sheet.file_key, func.count()).filter(
+            sheet.recorded_at >= start, sheet.recorded_at < stop,
+        ).group_by(day, sheet.file_key)
+        for recorded, file_key, total in rows:
+            daily['wood36'][recorded] += total
+            cuts['wood36'][file_key][recorded] += total
+    else:
+        missing.append('wood36')
+
+    # The queue timestamps are UTC. Reuse the CNC dashboard's sheet equivalents.
+    item = CncQueueItem
+    if {item.__table__.name, CncJob.__table__.name} <= tables:
+        rows = db.session.query(item.completed_at, item.machine_number, CncJob.name, CncJob.quantity).join(
+            CncJob, item.job_id == CncJob.id,
+        ).filter(item.status == CNC_STATUS_COMPLETED,
+                 item.completed_at >= london_local_to_utc(start),
+                 item.completed_at < london_local_to_utc(stop))
+        for completed, machine, name, quantity in rows.yield_per(1000):
+            recorded = utc_to_london(completed).date()
+            amount = cnc_effective_completed_quantity(name, quantity)
+            daily['cnc'][recorded] += amount
+            cuts['cnc'][machine][recorded] += amount
+    else:
+        missing.append('cnc')
+    return daily, cuts, missing
+
+
 @app.route('/dashboard')
 def dashboard():
     if 'worker' not in session:
         flash("Please log in first.", "error")
         return redirect(url_for('login'))
 
-    CushionCompletedSet.__table__.create(db.engine, checkfirst=True)
-
     now = london_now()
     today = now.date()
-    start_of_week = today - timedelta(days=today.weekday())
-    start_of_month = today.replace(day=1)
-    start_of_year = today.replace(month=1, day=1)
+    months, controls = _dashboard_range(request.args, today)
+    starts = dict(today=today, week=today - timedelta(days=today.weekday()),
+                  month=today.replace(day=1), year=today.replace(month=1, day=1))
+    period = request.args.get('period', 'today')
+    if period not in starts:
+        period = 'today'
+    days = [today - timedelta(days=i) for i in reversed(range(30))]
+    first = min(months[0], days[0], *starts.values())
+    daily, cuts, missing = _dashboard_output(first, today)
+    labels = {'pods': 'Pods', 'bodies': 'Bodies', 'rails': 'Top rails',
+              'cushions': 'Cushion sets', 'wood36': '36mm CNC', 'cnc': 'Main CNC'}
 
-    def get_count(model, start_date=None, end_date=None):
-        query = model.query
-        if start_date:
-            query = query.filter(model.date >= start_date)
-        if end_date:
-            query = query.filter(model.date <= end_date)
-        return query.count()
+    def totals(values):
+        return {key: sum(n for day, n in values.items() if day >= start)
+                for key, start in starts.items()}
 
-    top_rails_today = get_count(TopRail, today, today)
-    top_rails_week = get_count(TopRail, start_of_week, today)
-    top_rails_month = get_count(TopRail, start_of_month, today)
-    top_rails_year = get_count(TopRail, start_of_year, today)
-
-    bodies_today = get_count(CompletedTable, today, today)
-    bodies_week = get_count(CompletedTable, start_of_week, today)
-    bodies_month = get_count(CompletedTable, start_of_month, today)
-    bodies_year = get_count(CompletedTable, start_of_year, today)
-
-    pods_today = get_count(CompletedPods, today, today)
-    pods_week = get_count(CompletedPods, start_of_week, today)
-    pods_month = get_count(CompletedPods, start_of_month, today)
-    pods_year = get_count(CompletedPods, start_of_year, today)
-
-    def get_cushion_count(start_date=None, end_date=None):
-        query = CushionCompletedSet.query
-        if start_date:
-            query = query.filter(
-                CushionCompletedSet.completed_at >= datetime.combine(start_date, time.min)
-            )
-        if end_date:
-            query = query.filter(
-                CushionCompletedSet.completed_at < datetime.combine(
-                    end_date + timedelta(days=1), time.min
-                )
-            )
-        return query.count()
-
-    cushions_today = get_cushion_count(today, today)
-    cushions_week = get_cushion_count(start_of_week, today)
-    cushions_month = get_cushion_count(start_of_month, today)
-    cushions_year = get_cushion_count(start_of_year, today)
-
-    def get_wood_count(section, start_date=None, end_date=None):
-        query = WoodCount.query.filter_by(section=section)
-        if start_date:
-            query = query.filter(WoodCount.date >= start_date)
-        if end_date:
-            query = query.filter(WoodCount.date <= end_date)
-        return query.count()
-
-    wood_counts = {
-        "body": {
-            "today": get_wood_count('Body', today, today),
-            "week": get_wood_count('Body', start_of_week, today),
-            "month": get_wood_count('Body', start_of_month, today),
-            "year": get_wood_count('Body', start_of_year, today),
-        },
-        "pod_sides": {
-            "today": get_wood_count('Pod Sides', today, today),
-            "week": get_wood_count('Pod Sides', start_of_week, today),
-            "month": get_wood_count('Pod Sides', start_of_month, today),
-            "year": get_wood_count('Pod Sides', start_of_year, today),
-        },
-        "bases": {
-            "today": get_wood_count('Bases', today, today),
-            "week": get_wood_count('Bases', start_of_week, today),
-            "month": get_wood_count('Bases', start_of_month, today),
-            "year": get_wood_count('Bases', start_of_year, today),
-        },
+    stats = {key: totals(daily[key]) for key in labels}
+    production = ('pods', 'bodies', 'rails', 'cushions')
+    summary = {p: sum(stats[key][p] for key in production) for p in starts}
+    breakdown = {
+        'wood36': [(file['label'], totals(cuts['wood36'][key]))
+                   for key, file in CUT_36MM_WOOD_FILES.items()],
+        'cnc': [(f'Machine {machine}', totals(cuts['cnc'][machine]))
+                for machine in CNC_MACHINE_NUMBERS],
     }
-
-    def shift_month(dt, months_delta):
-        """Return a date at the first of the month, shifted by months_delta months."""
-        month_index = dt.month - 1 + months_delta
-        year = dt.year + month_index // 12
-        month = month_index % 12 + 1
-        return date(year, month, 1)
-
-    # Range controls
-    def clamp(val, lo, hi):
-        try:
-            num = int(val)
-        except (TypeError, ValueError):
-            return lo
-        return max(lo, min(hi, num))
-
-    def parse_month_arg(value):
-        if not value:
-            return None
-        try:
-            year, month = value.split("-", 1)
-            year = int(year)
-            month = int(month)
-            return date(year, month, 1)
-        except Exception:
-            return None
-
-    months_back = clamp(request.args.get("months_back", 11), 0, 36)
-    months_forward = clamp(request.args.get("months_forward", 0), 0, 12)
-    start_month_arg = parse_month_arg(request.args.get("start_month"))
-    end_month_arg = parse_month_arg(request.args.get("end_month"))
-
-    current_month_start = today.replace(day=1)
-
-    if start_month_arg:
-        first_month = start_month_arg
-        if end_month_arg:
-            last_month = end_month_arg
-        else:
-            last_month = shift_month(current_month_start, months_forward)
-        if last_month < first_month:
-            last_month = first_month
-        month_starts = []
-        cursor = first_month
-        while cursor <= last_month:
-            month_starts.append(cursor)
-            cursor = shift_month(cursor, 1)
-    else:
-        total_months = months_back + months_forward + 1
-        first_month = shift_month(current_month_start, -months_back)
-        month_starts = [shift_month(first_month, i) for i in range(total_months)]
-
-    def monthly_counts(model, date_column=None):
-        date_column = date_column if date_column is not None else model.date
-        counts = []
-        for idx, start_date in enumerate(month_starts):
-            end_date = month_starts[idx + 1] if idx + 1 < len(month_starts) else shift_month(start_date, 1)
-            if isinstance(date_column.type, db.DateTime):
-                range_start = datetime.combine(start_date, time.min)
-                range_end = datetime.combine(end_date, time.min)
-            else:
-                range_start = start_date
-                range_end = end_date
-            total = model.query.filter(
-                date_column >= range_start,
-                date_column < range_end
-            ).count()
-            counts.append(total)
-        return counts
-
-    chart_labels = [dt.strftime("%b %Y") for dt in month_starts]
-    chart_data_pods = monthly_counts(CompletedPods)
-    chart_data_bodies = monthly_counts(CompletedTable)
-    chart_data_top_rails = monthly_counts(TopRail)
-    chart_data_cushions = monthly_counts(
-        CushionCompletedSet,
-        CushionCompletedSet.completed_at
-    )
-
-    stats = {
-        "pods": {
-            "today": pods_today,
-            "week": pods_week,
-            "month": pods_month,
-            "year": pods_year,
-        },
-        "bodies": {
-            "today": bodies_today,
-            "week": bodies_week,
-            "month": bodies_month,
-            "year": bodies_year,
-        },
-        "top_rails": {
-            "today": top_rails_today,
-            "week": top_rails_week,
-            "month": top_rails_month,
-            "year": top_rails_year,
-        },
-        "cushions": {
-            "today": cushions_today,
-            "week": cushions_week,
-            "month": cushions_month,
-            "year": cushions_year,
-        },
-    }
-    summary = {
-        period: sum(area[period] for area in stats.values())
-        for period in ("today", "week", "month", "year")
-    }
+    trends = dict(labels=labels, days=[day.isoformat() for day in days],
+                  months=[month.isoformat() for month in months], daily={}, monthly={})
+    for key in labels:
+        monthly = defaultdict(int)
+        for day, count in daily[key].items():
+            monthly[day.replace(day=1)] += count
+        trends['daily'][key] = [daily[key].get(day, 0) for day in days]
+        trends['monthly'][key] = [monthly[month] for month in months]
 
     return render_template(
-        'dashboard.html',
-        stats=stats,
-        summary=summary,
-        chart_labels=chart_labels,
-        chart_pods=chart_data_pods,
-        chart_bodies=chart_data_bodies,
-        chart_top_rails=chart_data_top_rails,
-        chart_cushions=chart_data_cushions,
-        chart_range_label=f"{chart_labels[0]} to {chart_labels[-1]}",
-        months_back=months_back,
-        months_forward=months_forward,
-        start_month=start_month_arg.strftime("%Y-%m") if start_month_arg else "",
-        end_month=end_month_arg.strftime("%Y-%m") if end_month_arg else "",
-        wood_counts=wood_counts,
-        updated_at=now.strftime("%d %b %Y, %H:%M")
+        'dashboard.html', stats=stats, labels=labels, period=period, starts=starts,
+        summary=summary, breakdown=breakdown, trends=trends, missing=missing,
+        now=now, **controls,
     )
 
 
